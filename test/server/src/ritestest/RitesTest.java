@@ -115,6 +115,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("breaking the floor breaks the rite", this::brokenFloor);
                 fresh("commands list the rites", this::commands);
                 fresh("the book explains the rite", this::book);
+                fresh("a rite needs its book in hand", this::needsBook);
+                fresh("the book tells everything that is missing", this::checklist);
+                fresh("tithe: the book tells everything that is missing", this::titheChecklist);
                 fresh("pages: hidden in chests", this::pagesInChests);
                 fresh("pages: a reading turns one into its book", this::pageRead);
                 fresh("pages: mistakes cost the quill and not the page", this::pageMistakes);
@@ -282,7 +285,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         lay(ann, Material.DIAMOND_CHESTPLATE);
         whispered("The ritual is not ready.");
         bell(ann);
-        whispered("The ritual is not ready.");
+        told(ann, "- Still needed: a thunderstorm.");
         gift(ann, 0, 64);
         check(displays() == 1 && gear().size() == 1, "only the gear should be on the altar");
     }
@@ -473,6 +476,137 @@ public final class RitesTest extends JavaPlugin implements Listener {
             }
         }
         return lines;
+    }
+
+    private ItemStack guide(String rite) throws Exception {
+        return sync(() -> rites.guides().get(rite).book());
+    }
+
+    private void needsBook() throws Exception {
+        lay(ann, Material.DIAMOND_CHESTPLATE);
+        pause(10);
+        ItemStack forged = new ItemStack(Material.WRITTEN_BOOK);
+        forged.editMeta(BookMeta.class, meta -> {
+            meta.setTitle("The Calling");
+            meta.setAuthor("Ann");
+            meta.addPages(net.kyori.adventure.text.Component.text("Trust me"));
+        });
+        for (ItemStack wrong : new ItemStack[] {null, new ItemStack(Material.BOOK), forged}) {
+            pause(10);
+            forget();
+            ring(ann, wrong);
+            whispered("Hold the book of this rite when you ring.");
+        }
+        pause(10);
+        forget();
+        ring(ann, guide("vigil"));
+        told(ann, "- No Tinted Glass within 2 blocks of the Bell.");
+        gift(ann, 0, 64);
+        check(displays() == 1, "nothing should have begun");
+        // One from before books were marked, held in the main hand.
+        ItemStack old = guide("calling");
+        old.editPersistentDataContainer(data -> data.remove(new NamespacedKey("rites", "book")));
+        hand(ann, old);
+        pause(10);
+        ring(ann, null);
+        check(held(ann).getType() == Material.WRITTEN_BOOK, "the book should not be used up");
+        gift(ann, 0, 64);
+        check(displays() == 2, "the rite should have begun, displays: " + displays());
+    }
+
+    private void checklist() throws Exception {
+        weather(false);
+        sync(() -> {
+            pedestal(0).setType(Material.AIR);
+            pedestal(2).setType(Material.DIRT);
+            centre.getRelative(1, -1, 0).setType(Material.SAND);
+            centre.getRelative(0, -1, 3).setType(Material.SAND);
+            return null;
+        });
+        forget();
+        bell(ann);
+        told(ann, "The Calling can't begin yet:");
+        for (String line : List.of("Missing Chiseled Copper, 4 blocks north of the Lodestone.", "Missing Chiseled Copper, 4 blocks south of the Lodestone.",
+                "The Iron Block floor is incomplete: 2 of 68 missing, the nearest 1 east of the Lodestone.",
+                "Nothing lies on the Lodestone. Use the piece on it.", "Still needed: a thunderstorm.")) {
+            told(ann, "- " + line);
+        }
+        sync(() -> {
+            centre.setType(Material.STONE);
+            return null;
+        });
+        pause(10);
+        forget();
+        ring(ann, guide("calling"));
+        told(ann, "- No Lodestone within 2 blocks of the Bell.");
+        // Any bell in any village, for someone without a book.
+        pause(10);
+        forget();
+        ring(ann, null);
+        pause(2);
+        check(sync(() -> ann.lately().isEmpty() && ann.whispers().isEmpty()), "a plain bell should say nothing, said " + sync(ann::lately) + sync(ann::whispers));
+        // The same help for a page.
+        hand(ann, page("vigil"));
+        pause(10);
+        forget();
+        ring(ann, null);
+        told(ann, "- No lectern within 2 blocks of the bell.");
+        desk();
+        sync(() -> {
+            flame(0).setType(Material.AIR);
+            flame(1).setType(Material.AIR);
+            flame(1).getRelative(0, -1, 0).setType(Material.AIR);
+            return null;
+        });
+        pause(10);
+        forget();
+        ring(ann, null);
+        told(ann, "- The north bookshelf needs a candle on top.");
+        told(ann, "- The east bookshelf is missing, 4 blocks from the lectern.");
+        told(ann, "- The page belongs on the lectern.");
+    }
+
+    private void titheChecklist() throws Exception {
+        sync(() -> {
+            clearDiamond();
+            for (int i = 0; i < 4; i++) {
+                pedestal(i).setType(Material.AIR);
+            }
+            centre.setType(Material.CRYING_OBSIDIAN);
+            centre.getRelative(1, 0, 1).setType(Material.BELL);
+            return null;
+        });
+        forget();
+        bell(ann);
+        told(ann, "- No Cauldrons around the Crying Obsidian. They belong 7, 10, 13 or 16 blocks from it.");
+        sync(() -> {
+            cauldron(1, 10).setType(Material.CAULDRON);
+            cauldron(2, 10).setType(Material.CAULDRON);
+            // Left over from trying another size
+            cauldron(0, 16).setType(Material.CAULDRON);
+            world.setFullTime(6000);
+            return null;
+        });
+        pause(10);
+        forget();
+        bell(ann);
+        for (String line : List.of("Missing Cauldron, 10 blocks north of the Crying Obsidian.", "Missing Cauldron, 10 blocks west of the Crying Obsidian.",
+                "The Red Nether Bricks floor is incomplete: 220 of 220 missing, the nearest 1 north of the Crying Obsidian.",
+                "The east Cauldron waits for 6 Ghast Tear.", "Still needed: night.")) {
+            told(ann, "- " + line);
+        }
+        openTithe();
+        bleed(ann, 0, SMALL);
+        about(health(ann), 17, "it should begin once all is right");
+        // Without the book it stays shut.
+        reset();
+        diamond(SMALL);
+        giveLives(ann, SMALL, new int[] {1, 4, 1, 1});
+        pause(10);
+        forget();
+        ring(ann, null);
+        whispered("Hold the book of this rite when you ring.");
+        check(displays() == 4, "the gifts should wait");
     }
 
     private Block flame(int point) {
@@ -2086,8 +2220,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void refusedWith(String message) throws Exception {
         forget();
         pause(10);
-        click(ann, centre.getRelative(1, 0, 1));
-        whispered(message);
+        bell(ann);
+        told(ann, "- " + message);
         check(displays() == 4 && bereft(ann) == 0, "refusing should cost nothing, gifts: " + displays());
     }
 
@@ -2099,7 +2233,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             centre.getRelative(2, -1, 1).setType(Material.DIRT);
             return null;
         });
-        refusedWith("The floor needs 1 more red nether bricks: 1 south, 2 east of the centre.");
+        refusedWith("The Red Nether Bricks floor is incomplete: 1 of 112 missing, the nearest 1 south, 2 east of the Crying Obsidian.");
         diamond(SMALL);
         sync(() -> {
             ann.bukkit.getInventory().setBoots(new ItemStack(Material.LEATHER_BOOTS));
@@ -2117,7 +2251,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             world.setFullTime(4 * 24000 + 6000);
             return null;
         });
-        refusedWith("The ritual is not ready.");
+        refusedWith("Still needed: night.");
         sync(() -> {
             world.setFullTime(4 * 24000 + 14000);
             ann.bukkit.setGameMode(GameMode.CREATIVE);
@@ -2352,8 +2486,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(10);
         click(ann, cauldron(2, SMALL));
         forget();
-        click(ann, centre.getRelative(1, 0, 1));
-        whispered("The north waits for its gift.");
+        bell(ann);
+        told(ann, "- The north Cauldron waits for 1 Totem Of Undying.");
         check(displays() == 1 && bereft(ann) == 0, "ringing early should cost nothing");
         sync(() -> {
             rites.reload();
@@ -2380,8 +2514,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         forget();
-        click(ann, centre.getRelative(1, 0, 1));
-        whispered("The north cauldron is 5 blocks from the centre. It belongs at 7, 10, 13 or 16.");
+        bell(ann);
+        told(ann, "- The north cauldron is 5 blocks from the centre. It belongs at 7, 10, 13 or 16.");
     }
 
     private void titheForgive() throws Exception {
@@ -2645,8 +2779,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
         giveLives(ann, SMALL, new int[] {1, 4, 1, 1});
         forget();
         pause(10);
-        click(ann, centre.getRelative(1, 0, 1));
-        whispered("This circle has nothing left to give you.");
+        bell(ann);
+        told(ann, "- This circle has nothing left to give you.");
         check(displays() == 4, "the gifts should stay");
         about(most(ann), 40, "she should keep her hearts");
 
@@ -2813,8 +2947,37 @@ public final class RitesTest extends JavaPlugin implements Listener {
         click(player, centre);
     }
 
+    /** Rings the bell, holding the book that belongs to the altar if it can be held. */
     private void bell(FakePlayer player) throws Exception {
-        click(player, centre.getRelative(1, 0, 1));
+        String rite = sync(() -> switch (centre.getType()) {
+            case LODESTONE -> "calling";
+            case TINTED_GLASS -> "vigil";
+            case CRYING_OBSIDIAN -> "tithe";
+            default -> null;
+        });
+        ring(player, rite == null || !sync(() -> rites.guides().containsKey(rite)) ? null : sync(() -> rites.guides().get(rite).book()));
+    }
+
+    private void ring(FakePlayer player, ItemStack book) throws Exception {
+        sync(() -> {
+            var hands = player.bukkit.getInventory();
+            ItemStack main = hands.getItemInMainHand();
+            ItemStack off = hands.getItemInOffHand();
+            // Nobody can ring a bell while sneaking with something in hand. A shield has to stay where it is.
+            if (book != null && !player.bukkit.isSneaking()) {
+                if (off.isEmpty()) {
+                    hands.setItemInOffHand(book);
+                } else {
+                    hands.setItemInMainHand(book);
+                }
+            }
+            player.click(centre.getRelative(1, 0, 1));
+            if (book != null && !player.bukkit.isSneaking()) {
+                hands.setItemInMainHand(main);
+                hands.setItemInOffHand(off);
+            }
+            return null;
+        });
         pause(4);
     }
 

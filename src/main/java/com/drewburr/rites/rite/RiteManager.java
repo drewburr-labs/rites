@@ -2,6 +2,7 @@ package com.drewburr.rites.rite;
 
 import com.destroystokyo.paper.entity.villager.Reputation;
 import com.destroystokyo.paper.entity.villager.ReputationType;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -44,6 +45,7 @@ public final class RiteManager implements Listener {
     private static final double POINT_REACH = 2.5;
     /** Says that the altar is fine and the world is not, without giving away what the rite waits for. */
     private static final String NOT_READY = "The ritual is not ready.";
+    public static final String NO_BOOK = "Hold the book of this rite when you ring.";
     /** Clients repeat a click every 4 ticks while the button is held. Clicks closer than this are one click. */
     private static final int HELD_CLICK_TICKS = 8;
 
@@ -265,38 +267,74 @@ public final class RiteManager implements Listener {
             return;
         }
         bellClicks.put(player.getUniqueId(), now);
-        int reach = AltarShape.BELL_REACH;
-        for (int x = -reach; x <= reach; x++) {
-            for (int y = -reach; y <= 1; y++) {
-                for (int z = -reach; z <= reach; z++) {
-                    Block centre = event.getBlock().getRelative(x, y, z);
-                    if (isCentre(centre.getType()) && onBell(player, centre)) {
-                        return;
-                    }
+        List<Block> centres = findCentres(event.getBlock());
+        for (Block centre : centres) {
+            RiteSession session = sessions.get(centre);
+            if (session != null && !session.isOver()) {
+                if (player.equals(session.caller())) {
+                    session.onBell();
                 }
+                return;
+            }
+        }
+        for (Rite rite : rites.values()) {
+            if (RiteBook.isHeldBy(player, rite.id(), rite.name())) {
+                begin(rite, player, centres.stream().filter(centre -> centre.getType() == rite.altar().centre()).toList());
+                return;
+            }
+        }
+        for (Block centre : centres) {
+            List<ItemDisplay> gear = relics.gearOn(centre);
+            if (!gear.isEmpty() && rites.values().stream().anyMatch(rite -> rite.altar().isComplete(centre) && accepts(rite, gear.getFirst().getItemStack()))) {
+                whisper(player, NO_BOOK);
+                return;
             }
         }
     }
 
-    private boolean onBell(Player player, Block centre) {
-        RiteSession session = sessions.get(centre);
-        if (session != null && !session.isOver()) {
-            if (player.equals(session.caller())) {
-                session.onBell();
+    /** Every block in reach of this bell that could be the centre of an altar. */
+    private List<Block> findCentres(Block bell) {
+        List<Block> centres = new ArrayList<>();
+        int reach = AltarShape.BELL_REACH;
+        for (int x = -reach; x <= reach; x++) {
+            for (int y = -reach; y <= 1; y++) {
+                for (int z = -reach; z <= reach; z++) {
+                    if (isCentre(bell.getRelative(x, y, z).getType())) {
+                        centres.add(bell.getRelative(x, y, z));
+                    }
+                }
             }
-            return true;
         }
+        return centres;
+    }
+
+    /** Begins a rite for someone who holds its book, or tells them everything that is missing. */
+    private void begin(Rite rite, Player caller, List<Block> centres) {
+        String heart = RiteBook.name(rite.altar().centre());
+        if (centres.isEmpty()) {
+            Checklist.tell(caller, rite.name(), List.of("No " + heart + " within " + AltarShape.BELL_REACH + " blocks of the Bell."));
+            return;
+        }
+        // Of several, the one that is in use.
+        Block centre = centres.stream().filter(block -> !relics.gearOn(block).isEmpty()).findFirst().orElse(centres.getFirst());
         List<ItemDisplay> gear = relics.gearOn(centre);
+        List<String> problems = new ArrayList<>(rite.altar().findProblems(centre));
         if (gear.isEmpty()) {
-            return false;
+            problems.add("Nothing lies on the " + heart + ". Use the piece on it.");
+        } else if (gear.size() > 1) {
+            // Altars from before 0.2.0 may still hold several.
+            problems.add("The altar takes one piece at a time.");
+        } else if (!accepts(rite, gear.getFirst().getItemStack())) {
+            problems.add("The piece on the " + heart + " can't gain anything from this rite.");
         }
-        for (Rite rite : rites.values()) {
-            if (rite.altar().isComplete(centre) && gear.stream().allMatch(display -> accepts(rite, display.getItemStack()))) {
-                open(rite, centre, player, gear);
-                return true;
-            }
+        Stream.concat(rite.beginConditions().stream(), rite.throughoutConditions().stream())
+                .filter(condition -> !condition.isMet(centre, rite.altar()))
+                .forEach(condition -> problems.add("Still needed: " + condition.words() + "."));
+        if (problems.isEmpty()) {
+            open(rite, centre, caller, gear);
+        } else {
+            Checklist.tell(caller, rite.name(), problems);
         }
-        return false;
     }
 
     private static boolean accepts(Rite rite, ItemStack item) {
@@ -311,15 +349,6 @@ public final class RiteManager implements Listener {
     }
 
     private void open(Rite rite, Block centre, Player caller, List<ItemDisplay> gear) {
-        if (!isReady(rite, centre)) {
-            whisper(caller, NOT_READY);
-            return;
-        }
-        // Altars from before 0.2.0 may still hold several.
-        if (gear.size() > 1) {
-            whisper(caller, "The altar takes one piece at a time.");
-            return;
-        }
         Map<Point, Bearer> bearers = findBearers(rite, centre, caller);
         RiteSession session = new RiteSession(this, rite, centre, caller, bearers, gear);
         sessions.put(centre, session);

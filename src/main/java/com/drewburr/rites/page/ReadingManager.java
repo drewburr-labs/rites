@@ -1,9 +1,11 @@
 package com.drewburr.rites.page;
 
 import com.drewburr.rites.rite.AltarShape;
+import com.drewburr.rites.rite.Checklist;
 import com.drewburr.rites.rite.Guide;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Relics;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -221,6 +223,30 @@ public final class ReadingManager implements Listener {
                 }
             }
         }
+        if (riteOf(player.getInventory().getItemInMainHand()) != null) {
+            explain(player, event.getBlock());
+        }
+    }
+
+    /** Tells someone who rings with a page in hand what is missing. */
+    private void explain(Player player, Block bell) {
+        int reach = AltarShape.BELL_REACH;
+        List<String> problems = List.of("No lectern within " + reach + " blocks of the bell.");
+        for (int x = -reach; x <= reach; x++) {
+            for (int y = -reach; y <= 1; y++) {
+                for (int z = -reach; z <= reach; z++) {
+                    Block lectern = bell.getRelative(x, y, z);
+                    if (lectern.getType() == Material.LECTERN) {
+                        problems = new ArrayList<>(ReadingAltar.findProblems(lectern));
+                        problems.add("The page belongs on the lectern.");
+                        if (!ReadingAltar.isDark(lectern)) {
+                            problems.add(TOO_BRIGHT);
+                        }
+                    }
+                }
+            }
+        }
+        Checklist.tell(player, "The reading", problems);
     }
 
     /** Returns whether the bell was meant for this lectern. */

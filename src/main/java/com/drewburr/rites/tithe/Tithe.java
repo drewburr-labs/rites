@@ -26,6 +26,7 @@ public record Tithe(
         double monsterDamage,
         Seconds seconds,
         double heartLoss) implements Guide {
+    public static final String ID = "tithe";
 
     /** The amounts are in the order of the sizes. */
     public record Offering(Material item, List<Integer> amounts) {}
@@ -56,7 +57,7 @@ public record Tithe(
         lines.add("Before the bell, right-click each cauldron with its gift: " + offerings.entrySet().stream().map(offering -> offering.getKey().label() + " "
                 + offering.getValue().amounts().stream().map(String::valueOf).collect(Collectors.joining("/")) + " "
                 + offering.getValue().item().getKey().getKey()).collect(Collectors.joining(", "))
-                + ". The bell takes them. Until then, an empty hand takes one back");
+                + ". The bell takes them, if you hold the book of the rite. Until then, an empty hand takes one back");
         lines.add("Four times: everyone clicks the glowing cauldron with their weapon, then kills the wave that comes");
         lines.add("Right-click someone who is down to raise them for a heart");
         lines.add("Ring the bell");
@@ -82,8 +83,8 @@ public record Tithe(
                 + offerings.entrySet().stream().map(offering -> Character.toUpperCase(offering.getKey().label().charAt(0))
                         + offering.getKey().label().substring(1) + ": " + range(offering.getValue().amounts()) + " "
                         + RiteBook.name(offering.getValue().item())).collect(Collectors.joining("\n"))));
-        pages.add(RiteBook.page("To begin", "With all four in place, step inside and ring the Bell. It takes them.\n\nThen nobody may join or"
-                + " leave.\n\nBefore that, a bare hand takes one back."));
+        pages.add(RiteBook.page("To begin", "With all four in place, step inside and ring the Bell, holding this book. It takes them.\n\nThen nobody may"
+                + " join or leave.\n\nBefore, a bare hand takes one back."));
         pages.add(RiteBook.page("The cuts", "A Cauldron glows. Everyone uses their weapon on it once.\n\nA cut lowers your hearts"
                 + " until the end. Nothing heals you.\n\nThen step back from it."));
         pages.add(RiteBook.page("The waves", "Kill them all and the next Cauldron glows.\n\nFour cuts, four waves, each worse."
@@ -94,7 +95,7 @@ public record Tithe(
                 + "\n\nA larger circle includes all that the smaller ones give."));
         pages.add(RiteBook.page("If it breaks", "The offerings are gone, and you all lose hearts for a while.\n\nAn outsider who meddles breaks it, and pays"
                 + " twice as long. Watching is safe."));
-        return RiteBook.bind(name, pages);
+        return RiteBook.mark(RiteBook.bind(name, pages), ID);
     }
 
     private static String range(List<Integer> amounts) {

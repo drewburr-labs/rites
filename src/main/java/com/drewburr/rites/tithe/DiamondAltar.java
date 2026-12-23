@@ -3,6 +3,8 @@ package com.drewburr.rites.tithe;
 import com.drewburr.rites.rite.AltarShape;
 import com.drewburr.rites.rite.AltarShape.Tile;
 import com.drewburr.rites.rite.Point;
+import com.drewburr.rites.rite.RiteBook;
+import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -42,14 +44,27 @@ public record DiamondAltar(Material centre, Material base) {
         return Tag.CAULDRONS.isTagged(block.getType());
     }
 
-    /** Whether someone has clearly started building an altar this size. */
-    boolean isBegun(Block centreBlock, int radius) {
+    int countCauldrons(Block centreBlock, int radius) {
+        int count = 0;
         for (Point point : Point.values()) {
-            if (isCauldron(point.from(centreBlock, radius))) {
-                return true;
+            count += isCauldron(point.from(centreBlock, radius)) ? 1 : 0;
+        }
+        return count;
+    }
+
+    /** Everything wrong with an altar this size, for someone who knows what it should be. */
+    List<String> findProblems(Block centreBlock, int radius) {
+        List<String> problems = new ArrayList<>();
+        for (Point point : Point.values()) {
+            if (!isCauldron(point.from(centreBlock, radius))) {
+                problems.add("Missing Cauldron, " + radius + " blocks " + point.label() + " of the " + RiteBook.name(centre) + ".");
             }
         }
-        return false;
+        String floor = AltarShape.findFloorProblem(centreBlock, centre, base, floor(radius));
+        if (floor != null) {
+            problems.add(floor);
+        }
+        return problems;
     }
 
     /** The first thing wrong with an altar this size, in words for the player building it, or null if it is complete. */

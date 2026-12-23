@@ -2,6 +2,8 @@ package com.drewburr.rites.page;
 
 import com.drewburr.rites.rite.AltarShape;
 import com.drewburr.rites.rite.Point;
+import java.util.ArrayList;
+import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
@@ -46,20 +48,29 @@ final class ReadingAltar {
 
     /** The first thing wrong with it, in words for the player building it, or null if it is complete. */
     static String findProblem(Block lectern) {
+        List<String> problems = findProblems(lectern);
+        return problems.isEmpty() ? null : problems.getFirst();
+    }
+
+    /** Everything wrong with it. */
+    static List<String> findProblems(Block lectern) {
         if (!(lectern.getBlockData() instanceof Lectern data)) {
-            return "The lectern is missing.";
+            return List.of("The lectern is missing.");
         }
+        List<String> problems = new ArrayList<>();
         for (Point point : Point.values()) {
             if (point.from(lectern, RADIUS).getType() != Material.BOOKSHELF) {
-                return "The " + point.label() + " bookshelf is missing, " + RADIUS + " blocks from the lectern.";
-            }
-            if (!Tag.CANDLES.isTagged(candle(lectern, point).getType())) {
-                return "The " + point.label() + " bookshelf needs a candle on top.";
+                problems.add("The " + point.label() + " bookshelf is missing, " + RADIUS + " blocks from the lectern.");
+            } else if (!Tag.CANDLES.isTagged(candle(lectern, point).getType())) {
+                problems.add("The " + point.label() + " bookshelf needs a candle on top.");
             }
         }
         if (!AltarShape.hasBell(lectern)) {
-            return "There is no bell within " + AltarShape.BELL_REACH + " blocks of the lectern.";
+            problems.add("There is no bell within " + AltarShape.BELL_REACH + " blocks of the lectern.");
         }
-        return data.hasBook() ? "Another book lies on the lectern." : null;
+        if (data.hasBook()) {
+            problems.add("Another book lies on the lectern.");
+        }
+        return problems;
     }
 }

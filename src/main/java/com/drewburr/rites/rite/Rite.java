@@ -36,7 +36,7 @@ public record Rite(
                 + altar.base().getKey().getKey() + ", bell within " + AltarShape.BELL_REACH);
         beginConditions.forEach(condition -> lines.add("To begin: " + condition.spec()));
         throughoutConditions.forEach(condition -> lines.add("Throughout: " + condition.spec()));
-        lines.add("Lay the gear on the centre and ring the bell");
+        lines.add("Lay the gear on the centre and ring the bell, holding the book of the rite");
         steps.forEach(step -> lines.add(step.get().describe(this)));
         return lines;
     }

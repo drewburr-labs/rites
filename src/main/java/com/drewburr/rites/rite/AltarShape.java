@@ -74,6 +74,29 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
         return hasBell(centreBlock) ? null : "There is no bell within " + BELL_REACH + " blocks of the centre.";
     }
 
+    /** Everything wrong with this altar, for someone who knows what it should be. */
+    public List<String> findProblems(Block centreBlock) {
+        String heart = RiteBook.name(centre);
+        List<String> problems = new ArrayList<>();
+        for (Point point : Point.values()) {
+            if (!pedestals.contains(point.from(centreBlock, radius).getType())) {
+                problems.add("Missing " + RiteBook.name(pedestals.iterator().next()) + ", " + radius + " blocks " + point.label() + " of the " + heart + ".");
+            }
+        }
+        String floor = findFloorProblem(centreBlock, centre, base, floor(radius));
+        if (floor != null) {
+            problems.add(floor);
+        }
+        return problems;
+    }
+
+    /** What is missing of a floor, or null if nothing is. */
+    public static String findFloorProblem(Block centreBlock, Material centre, Material base, List<Tile> floor) {
+        List<Tile> missing = floor.stream().filter(tile -> centreBlock.getRelative(tile.x, -1, tile.z).getType() != base).toList();
+        return missing.isEmpty() ? null : "The " + RiteBook.name(base) + " floor is incomplete: " + missing.size() + " of " + floor.size()
+                + " missing, the nearest " + describe(missing.getFirst()) + " of the " + RiteBook.name(centre) + ".";
+    }
+
     /** "2 north, 1 east" */
     public static String describe(Tile tile) {
         List<String> parts = new ArrayList<>();

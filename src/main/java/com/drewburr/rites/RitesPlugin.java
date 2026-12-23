@@ -10,6 +10,7 @@ import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteLoader;
 import com.drewburr.rites.rite.RiteManager;
 import com.drewburr.rites.tithe.Fates;
+import com.drewburr.rites.tithe.Tithe;
 import com.drewburr.rites.tithe.TitheLoader;
 import com.drewburr.rites.tithe.TitheManager;
 import java.util.LinkedHashMap;
@@ -84,7 +85,7 @@ public final class RitesPlugin extends JavaPlugin {
     public Map<String, Guide> guides() {
         Map<String, Guide> guides = new LinkedHashMap<>(rites.rites());
         if (tithes.tithe() != null) {
-            guides.put("tithe", tithes.tithe());
+            guides.put(Tithe.ID, tithes.tithe());
         }
         return guides;
     }

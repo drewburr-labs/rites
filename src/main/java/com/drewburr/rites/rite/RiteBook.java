@@ -11,24 +11,54 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
+import org.bukkit.persistence.PersistentDataType;
 
 /** Writes the instructions for a rite as a book. It is built from the configured rite, so it is never out of date when given. */
 public final class RiteBook {
     private static final int LONGEST_TITLE = 32;
+    private static final String AUTHOR = "an unknown hand";
+    private static final NamespacedKey KEY = new NamespacedKey("rites", "book");
 
     private RiteBook() {}
 
     public static ItemStack write(Rite rite) {
-        return bind(rite.name(), pages(rite));
+        return mark(bind(rite.name(), pages(rite)), rite.id());
+    }
+
+    /** Makes this the book of a rite, which is needed to begin it. */
+    public static ItemStack mark(ItemStack book, String rite) {
+        book.editPersistentDataContainer(data -> data.set(KEY, PersistentDataType.STRING, rite));
+        return book;
+    }
+
+    /** Whether this player holds the book of a rite, in either hand. */
+    public static boolean isHeldBy(Player player, String rite, String name) {
+        return isAbout(player.getInventory().getItemInMainHand(), rite, name) || isAbout(player.getInventory().getItemInOffHand(), rite, name);
+    }
+
+    private static boolean isAbout(ItemStack item, String rite, String name) {
+        if (item.getType() != Material.WRITTEN_BOOK) {
+            return false;
+        }
+        String about = item.getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
+        // Books from before 0.7.0 have no mark. No player can sign with this name, because it has spaces.
+        return about != null ? about.equals(rite)
+                : item.getItemMeta() instanceof BookMeta meta && AUTHOR.equals(meta.getAuthor()) && title(name).equals(meta.getTitle());
+    }
+
+    private static String title(String name) {
+        return name.length() > LONGEST_TITLE ? name.substring(0, LONGEST_TITLE) : name;
     }
 
     public static ItemStack bind(String title, List<Component> pages) {
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         book.editMeta(BookMeta.class, meta -> {
-            meta.setTitle(title.length() > LONGEST_TITLE ? title.substring(0, LONGEST_TITLE) : title);
-            meta.setAuthor("an unknown hand");
+            meta.setTitle(title(title));
+            meta.setAuthor(AUTHOR);
             pages.forEach(meta::addPages);
         });
         return book;
@@ -57,7 +87,7 @@ public final class RiteBook {
             pages.add(page("The right time", "Needed from the first bell to the last:\n\n" + list(rite.throughoutConditions())));
         }
         pages.add(page("To begin", "Use the piece on the " + name(altar.centre())
-                + ". It will float above it.\n\nThen ring the Bell. A bar shows the time left for each act."));
+                + ". It will float above it.\n\nThen ring the Bell, holding this book. A bar shows the time left for each act."));
         for (Supplier<Step> step : rite.steps()) {
             Step act = step.get();
             pages.add(page(act.title(), act.instructions(rite) + "\n\n" + act.seconds() + " seconds" + (act.isTimedPerPart() ? " each." : ".")));

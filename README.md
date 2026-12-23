@@ -10,7 +10,7 @@ Works on Paper 26.3 and 26.4 with unmodified clients.
 
 ## Torn pages
 
-Each rite has a page hidden in chests. It hints at what the rite gives, and says exactly how to turn it into the book that explains everything. One page is enough, and nobody needs one to perform a rite they already know.
+Each rite has a page hidden in chests. It hints at what the rite gives, and says exactly how to turn it into the book that explains everything. One page is enough.
 
 | Page | Found in | Chance per chest |
 |---|---|---|
@@ -38,6 +38,12 @@ It has to be dark, with a light level of 4 or less around the lectern. Outdoors 
 
 The page becomes the book. A mistake, taking too long or walking away costs the book and quill, but never the page.
 
+## Beginning a rite
+
+Whoever rings the opening bell has to hold the book of that rite, in either hand. It isn't used up, and players can copy it. Everyone else can take part without one, and the closing bell needs none. The game doesn't let anyone ring a bell while sneaking with something in either hand, so stand up first.
+
+If something is missing, the bell lists all of it for whoever holds the book: blocks, offerings, and what the sky should look like. Without the book it says nothing about that.
+
 ## The Calling
 
 Grants **Magnet**, which draws dropped items to you. It fits chestplates and has three levels, reaching 4, 7 and 10 blocks. Each performance raises it by one level. Sneaking switches it off.
@@ -53,7 +59,7 @@ The rows of the floor, from north to south, are 5, 7, 9, 9, 9, 9, 9, 7 and 5 blo
 
 ### The rite
 
-1. During a thunderstorm, lay a chestplate on the lodestone and ring the bell.
+1. During a thunderstorm, lay a chestplate on the lodestone and ring the bell, holding the book.
 2. Give the offerings in order: 16 iron blocks to the north, 16 copper blocks to the east, 8 gold blocks to the south, 16 redstone blocks to the west.
 3. Walk three laps around the altar sunwise (north to east).
 4. Step in to the altar and ring the bell.
@@ -77,7 +83,7 @@ Grants **Night Sight**, permanent night vision while worn. It fits helmets and h
 
 ### The rite
 
-1. On the night of a new moon, lay a helmet on the glass and ring the bell.
+1. On the night of a new moon, lay a helmet on the glass and ring the bell, holding the book.
 2. Give the offerings in order: 16 golden apples to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
 3. Light the candles in the same order, with flint and steel or a fire charge.
 4. Keep watch. Each candle in turn burns for 40 seconds, then chimes and turns blue. Only then, put it out with a click.
@@ -110,7 +116,7 @@ The larger the diamond, the more hearts and the worse the monsters. The number o
 ### The rite
 
 1. Put the offerings on the cauldrons: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 1 to 4 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
-2. At night, everyone steps inside without armor or shields, and one of you rings the bell. If everything is right, the bell takes the offerings and the rite begins. If not, it says why and nothing is lost.
+2. At night, everyone steps inside without armor or shields, and one of you rings the bell, holding the book. If everything is right, the bell takes the offerings and the rite begins. If not, it says why and nothing is lost.
 3. One cauldron glows, starting in the north. Everyone right-clicks it with a sword or an axe. Each cut lowers your maximum by a heart and a half until the end, and always costs at least half a heart.
 4. Step back. Three seconds after the last cut, monsters rise around that cauldron. Kill them all, and the next cauldron glows.
 5. After the fourth wave, ring the bell.

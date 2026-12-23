@@ -1,8 +1,11 @@
 package com.drewburr.rites.tithe;
 
 import com.drewburr.rites.rite.AltarShape;
+import com.drewburr.rites.rite.Checklist;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Relics;
+import com.drewburr.rites.rite.RiteBook;
+import com.drewburr.rites.rite.RiteManager;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -214,58 +217,110 @@ public final class TitheManager implements Listener {
         if (last != null && now - last < HELD_CLICK_TICKS) {
             return;
         }
+        List<Block> centres = findCentres(event.getBlock());
+        for (Block centre : centres) {
+            TitheSession session = sessions.get(centre);
+            if (session != null && !session.isOver()) {
+                Giver giver = session.giver(player);
+                if (giver == null) {
+                    session.interfere(player);
+                } else if (giver.isStanding()) {
+                    session.onBell(giver);
+                }
+                return;
+            }
+        }
+        if (RiteBook.isHeldBy(player, Tithe.ID, tithe.name())) {
+            if (centres.isEmpty()) {
+                Checklist.tell(player, tithe.name(), List.of("No " + RiteBook.name(tithe.altar().centre()) + " within " + AltarShape.BELL_REACH + " blocks of the Bell."));
+            } else {
+                begin(player, centres.getFirst());
+            }
+        } else if (centres.stream().anyMatch(centre -> tithe.sizes().stream().anyMatch(size -> tithe.altar().findProblem(centre, size.radius()) == null))) {
+            whisper(player, RiteManager.NO_BOOK);
+        }
+    }
+
+    private List<Block> findCentres(Block bell) {
+        List<Block> centres = new ArrayList<>();
         int reach = AltarShape.BELL_REACH;
         for (int x = -reach; x <= reach; x++) {
             for (int y = -reach; y <= 1; y++) {
                 for (int z = -reach; z <= reach; z++) {
-                    Block centre = event.getBlock().getRelative(x, y, z);
-                    if (centre.getType() == tithe.altar().centre()) {
-                        ring(player, centre);
-                        return;
+                    if (bell.getRelative(x, y, z).getType() == tithe.altar().centre()) {
+                        centres.add(bell.getRelative(x, y, z));
                     }
                 }
             }
         }
+        return centres;
     }
 
-    private void ring(Player player, Block centre) {
-        TitheSession session = sessions.get(centre);
-        if (session != null && !session.isOver()) {
-            Giver giver = session.giver(player);
-            if (giver == null) {
-                session.interfere(player);
-            } else if (giver.isStanding()) {
-                session.onBell(giver);
-            }
+    /** Begins the tithe for someone who holds its book, or tells them everything that is missing. */
+    private void begin(Player caller, Block centre) {
+        Tithe.Size size = findSize(centre);
+        if (size == null) {
+            String misplaced = findMisplaced(centre);
+            Checklist.tell(caller, tithe.name(), List.of(misplaced != null ? misplaced
+                    : "No Cauldrons around the " + RiteBook.name(tithe.altar().centre()) + ". They belong " + distances() + " blocks from it."));
             return;
         }
-        Tithe.Size size = findSize(player, centre);
-        if (size != null) {
-            open(player, centre, size);
+        List<Player> inside = centre.getWorld().getPlayers().stream()
+                .filter(player -> !player.isDead() && player.getGameMode() != GameMode.SPECTATOR
+                        && DiamondAltar.beyond(centre, size.radius(), player.getLocation()) <= 0).toList();
+        List<String> problems = new ArrayList<>(tithe.altar().findProblems(centre, size.radius()));
+        problems.addAll(findMissingGifts(centre, size));
+        if (!inside.contains(caller)) {
+            problems.add("Step inside first.");
         }
+        for (Player player : inside) {
+            String refusal = refusal(player, player.equals(caller));
+            if (refusal != null) {
+                problems.add(refusal);
+                if (!player.equals(caller)) {
+                    whisper(player, refusal);
+                }
+            }
+        }
+        if (inside.size() > size.people()) {
+            problems.add("There is only room for " + size.people() + ".");
+        }
+        if (!inside.isEmpty() && inside.stream().allMatch(player -> fates.hearts(player.getUniqueId()) >= size.hearts())) {
+            problems.add("This circle has nothing left to give you.");
+        }
+        if (centre.getWorld().getDifficulty() == Difficulty.PEACEFUL) {
+            problems.add("Still needed: a world that is not peaceful.");
+        }
+        tithe.conditions().stream().filter(condition -> !condition.isMet(centre, tithe.shape(size)))
+                .forEach(condition -> problems.add("Still needed: " + condition.words() + "."));
+        if (!problems.isEmpty()) {
+            Checklist.tell(caller, tithe.name(), problems);
+            return;
+        }
+        // Nothing is lost until here, where everything needed to begin is known to be right.
+        TitheSession session = new TitheSession(this, tithe, size, centre, inside, takeGifts(centre, size));
+        sessions.put(centre, session);
+        session.open();
     }
 
-    /** The largest complete altar around this block. If there is none, tells the player what is wrong with the largest one begun. */
-    private Tithe.Size findSize(Player player, Block centre) {
-        List<Tithe.Size> largestFirst = new ArrayList<>(tithe.sizes());
-        largestFirst.sort((a, b) -> b.radius() - a.radius());
-        String problem = null;
-        for (Tithe.Size size : largestFirst) {
-            String found = tithe.altar().findProblem(centre, size.radius());
-            if (found == null) {
-                return size;
-            }
-            if (problem == null && tithe.altar().isBegun(centre, size.radius())) {
-                problem = found;
+    /** The largest complete altar around this block, or else the one with the most cauldrons. Null if there is not even one. */
+    private Tithe.Size findSize(Block centre) {
+        Tithe.Size best = null;
+        int most = 0;
+        for (Tithe.Size size : tithe.sizes()) {
+            int count = tithe.altar().findProblem(centre, size.radius()) == null ? Integer.MAX_VALUE : tithe.altar().countCauldrons(centre, size.radius());
+            if (count > 0 && (count > most || (count == most && size.radius() > best.radius()))) {
+                best = size;
+                most = count;
             }
         }
-        if (problem == null) {
-            problem = findMisplaced(centre);
-        }
-        if (problem != null) {
-            whisper(player, problem);
-        }
-        return null;
+        return best;
+    }
+
+    /** "7, 10, 13 or 16" */
+    private String distances() {
+        List<String> sizes = tithe.sizes().stream().map(size -> String.valueOf(size.radius())).toList();
+        return sizes.size() == 1 ? sizes.getFirst() : String.join(", ", sizes.subList(0, sizes.size() - 1)) + " or " + sizes.getLast();
     }
 
     /** Notices cauldrons at a distance that is none of the sizes. */
@@ -274,10 +329,7 @@ public final class TitheManager implements Listener {
         for (int distance = 2; distance <= furthest; distance++) {
             for (Point point : Point.values()) {
                 if (DiamondAltar.isCauldron(point.from(centre, distance))) {
-                    List<String> sizes = tithe.sizes().stream().map(size -> String.valueOf(size.radius())).toList();
-                    return "The " + point.label() + " cauldron is " + distance + " blocks from the centre. It belongs at "
-                            + (sizes.size() == 1 ? sizes.getFirst()
-                                    : String.join(", ", sizes.subList(0, sizes.size() - 1)) + " or " + sizes.getLast()) + ".";
+                    return "The " + point.label() + " cauldron is " + distance + " blocks from the centre. It belongs at " + distances() + ".";
                 }
             }
         }
@@ -355,29 +407,29 @@ public final class TitheManager implements Listener {
             relics.layGift(cauldron, held.asQuantity(amount));
             player.getInventory().setItemInMainHand(held.getAmount() == amount ? null : held.asQuantity(held.getAmount() - amount));
             cauldron.getWorld().playSound(cauldron.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.5f, 0.8f);
-            if (findMissingGift(place.centre(), place.size()) == null) {
-                whisper(player, "All is given. The bell will take it.");
+            if (findMissingGifts(place.centre(), place.size()).isEmpty()) {
+                whisper(player, "All is given. Ring the bell, holding the book.");
             }
         }
         giftClicks.put(player.getUniqueId(), new Click(cauldron, now));
         return true;
     }
 
-    /** Says which gift is missing, or null if all four are there. */
-    private String findMissingGift(Block centre, Tithe.Size size) {
+    /** Says which gifts are missing. */
+    private List<String> findMissingGifts(Block centre, Tithe.Size size) {
+        List<String> missing = new ArrayList<>();
         for (Point point : Point.values()) {
+            Tithe.Offering wanted = tithe.offerings().get(point);
+            int amount = wanted.amounts().get(size.index());
             ItemDisplay gift = relics.giftOn(point.from(centre, size.radius()));
             if (gift == null) {
-                return "The " + point.label() + " waits for its gift.";
-            }
-            // Laid before the settings changed, perhaps.
-            Tithe.Offering wanted = tithe.offerings().get(point);
-            ItemStack given = gift.getItemStack();
-            if (given.getType() != wanted.item() || given.getAmount() != wanted.amounts().get(size.index())) {
-                return "The " + point.label() + " gift is wrong. Take it back.";
+                missing.add("The " + point.label() + " Cauldron waits for " + amount + " " + RiteBook.name(wanted.item()) + ".");
+            } else if (gift.getItemStack().getType() != wanted.item() || gift.getItemStack().getAmount() != amount) {
+                // Laid before the settings changed, perhaps.
+                missing.add("The " + point.label() + " gift is wrong. Take it back.");
             }
         }
-        return null;
+        return missing;
     }
 
     /** Takes the gifts off the altar for good. */
@@ -389,45 +441,6 @@ public final class TitheManager implements Listener {
             relics.remove(gift);
         }
         return gifts;
-    }
-
-    private void open(Player caller, Block centre, Tithe.Size size) {
-        List<Player> inside = centre.getWorld().getPlayers().stream()
-                .filter(player -> !player.isDead() && player.getGameMode() != GameMode.SPECTATOR
-                        && DiamondAltar.beyond(centre, size.radius(), player.getLocation()) <= 0).toList();
-        if (!inside.contains(caller)) {
-            whisper(caller, "Step inside first.");
-            return;
-        }
-        for (Player player : inside) {
-            String refusal = refusal(player, player.equals(caller));
-            if (refusal != null) {
-                inside.forEach(other -> whisper(other, refusal));
-                return;
-            }
-        }
-        if (inside.size() > size.people()) {
-            inside.forEach(player -> whisper(player, "There is only room for " + size.people() + "."));
-            return;
-        }
-        if (inside.stream().allMatch(player -> fates.hearts(player.getUniqueId()) >= size.hearts())) {
-            inside.forEach(player -> whisper(player, "This circle has nothing left to give you."));
-            return;
-        }
-        String missing = findMissingGift(centre, size);
-        if (missing != null) {
-            whisper(caller, missing);
-            return;
-        }
-        if (centre.getWorld().getDifficulty() == Difficulty.PEACEFUL
-                || !tithe.conditions().stream().allMatch(condition -> condition.isMet(centre, tithe.shape(size)))) {
-            whisper(caller, "The ritual is not ready.");
-            return;
-        }
-        // Nothing is lost until here, where everything needed to begin is known to be right.
-        TitheSession session = new TitheSession(this, tithe, size, centre, inside, takeGifts(centre, size));
-        sessions.put(centre, session);
-        session.open();
     }
 
     private String refusal(Player player, boolean isCaller) {
