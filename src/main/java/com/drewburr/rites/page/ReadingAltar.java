@@ -9,7 +9,9 @@ import org.bukkit.block.data.type.Lectern;
 
 /** A lectern between four bookshelves with candles on them, and a bell in reach. It is the same for every page. */
 final class ReadingAltar {
-    static final int RADIUS = 2;
+    static final int RADIUS = 4;
+    /** As bright as an open field on any night. */
+    private static final int DARK = 4;
 
     private ReadingAltar() {}
 
@@ -17,14 +19,29 @@ final class ReadingAltar {
         return point.from(lectern, RADIUS).getRelative(0, 1, 0);
     }
 
-    /** Whether someone has clearly started building one around this lectern. */
+    /** Whether someone has clearly started building one around this lectern, even at the wrong distance. */
     static boolean isBegun(Block lectern) {
         for (Point point : Point.values()) {
-            if (point.from(lectern, RADIUS).getType() == Material.BOOKSHELF) {
-                return true;
+            for (int distance = 2; distance <= RADIUS + 1; distance++) {
+                if (point.from(lectern, distance).getType() == Material.BOOKSHELF) {
+                    return true;
+                }
             }
         }
         return false;
+    }
+
+    /** Whether it is night, or a room without light. Measured between the candles, where a single one hardly reaches. */
+    static boolean isDark(Block lectern) {
+        if (lectern.getRelative(0, 1, 0).getLightLevel() > DARK) {
+            return false;
+        }
+        for (Point point : Point.values()) {
+            if (point.from(lectern, RADIUS / 2).getRelative(0, 1, 0).getLightLevel() > DARK) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The first thing wrong with it, in words for the player building it, or null if it is complete. */

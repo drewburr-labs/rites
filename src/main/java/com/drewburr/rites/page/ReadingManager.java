@@ -37,6 +37,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Hides torn pages in chests, and lets players read them on a lectern. */
 public final class ReadingManager implements Listener {
+    private static final String TOO_BRIGHT = "It is too bright here. The flames need darkness.";
     /** Clients repeat a click every 4 ticks while the button is held. */
     private static final int HELD_CLICK_TICKS = 8;
 
@@ -181,6 +182,9 @@ public final class ReadingManager implements Listener {
         relics.layGift(lectern, held.asQuantity(1));
         player.getInventory().setItemInMainHand(held.getAmount() == 1 ? null : held.asQuantity(held.getAmount() - 1));
         sound(lectern, 0.7f);
+        if (!ReadingAltar.isDark(lectern)) {
+            whisper(player, TOO_BRIGHT);
+        }
         return true;
     }
 
@@ -239,6 +243,8 @@ public final class ReadingManager implements Listener {
             whisper(player, problem);
         } else if (guide == null) {
             whisper(player, "The words mean nothing anymore.");
+        } else if (!ReadingAltar.isDark(lectern)) {
+            whisper(player, TOO_BRIGHT);
         } else if (held.getType() != Material.WRITABLE_BOOK) {
             whisper(player, "Hold a Book and Quill to write it down.");
         } else if (held.getItemMeta() instanceof BookMeta meta && meta.hasPages()) {

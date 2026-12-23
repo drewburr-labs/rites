@@ -28,8 +28,8 @@ public record TornPage(String rite, String words, double chance, Set<NamespacedK
                 RiteBook.page("The lectern", "There is more here, for those who read it by the right light.\n\nIt takes a Lectern, and a Bell within "
                         + AltarShape.BELL_REACH + " blocks of it."),
                 RiteBook.page("The lights", "Four Bookshelves, level with the Lectern: north, east, south and west, with "
-                        + (ReadingAltar.RADIUS - 1) + " empty block between.\n\nOne Candle on top of each."),
-                RiteBook.page("To begin", "Use this page on the Lectern.\n\nThen ring the Bell, holding a Book and Quill with nothing in it."),
+                        + (ReadingAltar.RADIUS - 1) + " empty blocks between.\n\nOne Candle on top of each."),
+                RiteBook.page("To begin", "It must be dark: at night, or in an unlit room.\n\nUse this page on the Lectern.\n\nThen ring the Bell, holding an empty Book and Quill."),
                 RiteBook.page("The flames", "Candles light up one by one. Watch.\n\nThen touch them in the same order. " + Reading.ROUNDS.length
                         + " times, each longer than the last.\n\nThen ring the Bell."),
                 RiteBook.page("If you err", "The Book and Quill is gone. This page is not.\n\nWhen it is read, it becomes a book that tells you everything.")));

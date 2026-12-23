@@ -26,7 +26,7 @@ public final class Reading {
     private static final int GAP_TICKS = 8;
     private static final int PAUSE_TICKS = 30;
     private static final int BELL_TICKS = 300;
-    private static final double REACH = 6;
+    private static final double REACH = ReadingAltar.RADIUS + 5;
 
     private enum Act { WATCH, REPEAT, CLOSE }
 
@@ -155,7 +155,8 @@ public final class Reading {
     }
 
     private int limit() {
-        return 100 + 40 * order.size();
+        // Enough to walk from each candle to the next.
+        return 100 + 60 * order.size();
     }
 
     private void countDown(int limit) {

@@ -25,13 +25,15 @@ Pages only appear in chests nobody has opened yet, so existing worlds have them 
 The altar is the same for every page:
 
 - A lectern, with a bell within two blocks of it
-- Four bookshelves level with the lectern, each two blocks from it to the north, east, south and west
+- Four bookshelves level with the lectern, each four blocks from it to the north, east, south and west
 - A candle on top of each, of any color
+
+It has to be dark, with a light level of 4 or less around the lectern. Outdoors that means night, and in a closed room any time will do.
 
 1. Right-click the lectern with the page.
 2. Ring the bell while holding an empty book and quill, which is used up.
 3. Watch the candles light up, one after another.
-4. Right-click them in the same order. There are three rounds, of three, four and five flames.
+4. Walk to them and right-click them in the same order. There are three rounds, of three, four and five flames.
 5. Ring the bell.
 
 The page becomes the book. A mistake, taking too long or walking away costs the book and quill, but never the page.

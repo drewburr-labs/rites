@@ -119,6 +119,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("pages: a reading turns one into its book", this::pageRead);
                 fresh("pages: mistakes cost the quill and not the page", this::pageMistakes);
                 fresh("pages: when it refuses", this::pageRefusals);
+                fresh("pages: a reading needs darkness", this::pageDarkness);
                 fresh("solo rite", this::solo);
                 fresh("second performance reaches level II", this::levelTwo);
                 fresh("holding the button is no mistake", this::heldButton);
@@ -475,7 +476,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     }
 
     private Block flame(int point) {
-        return Point.values()[point].from(centre, 2).getRelative(0, 1, 0);
+        return Point.values()[point].from(centre, 4).getRelative(0, 1, 0);
     }
 
     private void desk() throws Exception {
@@ -486,8 +487,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 flame(i).setType(i == 0 ? Material.CANDLE : Material.RED_CANDLE);
             }
             ann.bukkit.teleport(at(-1.5, -1.5));
+            world.setFullTime(18000);
             return null;
         });
+        pause(4);
     }
 
     private ItemStack page(String rite) throws Exception {
@@ -571,7 +574,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void pageRead() throws Exception {
         for (String rite : List.of("calling", "vigil", "tithe")) {
             ItemStack page = page(rite);
-            checkBook(page, List.of("Torn Page", "Lectern", "Bell within 2 blocks", "Four Bookshelves", "1 empty block", "Candle", "Book and Quill", "same order"));
+            checkBook(page, List.of("Torn Page", "Lectern", "Bell within 2 blocks", "Four Bookshelves", "3 empty blocks", "Candle", "Book and Quill", "must be dark", "same order"));
             String hint = PlainTextComponentSerializer.plainText().serialize(((BookMeta) page.getItemMeta()).page(1));
             check(!hint.contains("Magnet") && !hint.contains("Night") && !hint.contains("hearts"), "a page should only hint: " + hint);
             check(sync(() -> Bukkit.getCraftingRecipe(new ItemStack[] {page, new ItemStack(Material.WRITABLE_BOOK), null, null, null, null, null, null, null}, world)) == null,
@@ -625,7 +628,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
         startReading();
         awaitTurn();
-        pause(260);
+        pause(300);
         ruined("The moment has passed.");
 
         startReading();
@@ -634,7 +637,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
         ruined("The bell rang too soon.");
 
         startReading();
-        stand(ann, 0, -9);
+        stand(ann, 0, -8);
+        check(!ended(), "there should be room to stand back and watch");
+        stand(ann, 0, -10);
         ruined("You left the page.");
         stand(ann, -1.5, -1.5);
 
@@ -675,7 +680,109 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(displays() == 0 && dropped(Material.WRITTEN_BOOK) + count(Material.WRITTEN_BOOK) == 1, "breaking the lectern should drop the page");
     }
 
+    private void tooBright(String why) throws Exception {
+        hand(ann, new ItemStack(Material.WRITABLE_BOOK));
+        pause(10);
+        forget();
+        bell(ann);
+        whispered("It is too bright here. The flames need darkness.");
+        check(held(ann).getType() == Material.WRITABLE_BOOK && displays() == 1, "nothing should be taken: " + why);
+    }
+
+    private void room(Material material) throws Exception {
+        sync(() -> {
+            for (int x = -6; x <= 6; x++) {
+                for (int z = -6; z <= 6; z++) {
+                    boolean isWall = Math.abs(x) == 6 || Math.abs(z) == 6;
+                    for (int y = 0; y <= 4; y++) {
+                        if (isWall || y == 4) {
+                            centre.getRelative(x, y, z).setType(material);
+                        }
+                    }
+                }
+            }
+            return null;
+        });
+    }
+
+    /** Waits for the light, which the server works out in real time. */
+    private void awaitLight(boolean bright) throws Exception {
+        for (int waited = 0; waited < 3000 && sync(() -> centre.getRelative(0, 1, 0).getLightLevel() > 4) != bright; waited += 10) {
+            Thread.sleep(10);
+        }
+    }
+
+    private void pageDarkness() throws Exception {
+        desk();
+        sync(() -> {
+            world.setFullTime(6000);
+            return null;
+        });
+        pause(4);
+        hand(ann, page("vigil"));
+        forget();
+        click(ann, centre);
+        whispered("It is too bright here. The flames need darkness.");
+        check(displays() == 1, "the page can still be laid");
+        tooBright("by day");
+        try {
+            room(Material.STONE);
+            awaitLight(false);
+            // Four candles that still burn from the last reading are no obstacle.
+            sync(() -> {
+                for (int i = 0; i < 4; i++) {
+                    Candles.set(flame(i), true);
+                }
+                return null;
+            });
+            Thread.sleep(300);
+            startReading();
+            sync(() -> {
+                rites.reload();
+                centre.getRelative(1, 1, 0).setType(Material.GLOWSTONE);
+                return null;
+            });
+            awaitLight(true);
+            tooBright("a lit room");
+        } finally {
+            sync(() -> {
+                centre.getRelative(1, 1, 0).setType(Material.AIR);
+                return null;
+            });
+            room(Material.AIR);
+        }
+        sync(() -> {
+            world.setFullTime(18000);
+            return null;
+        });
+        pause(4);
+        awaitLight(false);
+        startReading();
+    }
+
     private void pageRefusals() throws Exception {
+        // Built as small as it was in 0.6.0
+        sync(() -> {
+            centre.setType(Material.LECTERN);
+            for (Point point : Point.values()) {
+                point.from(centre, 2).setType(Material.BOOKSHELF);
+                point.from(centre, 2).getRelative(0, 1, 0).setType(Material.CANDLE);
+            }
+            return null;
+        });
+        hand(ann, page("tithe"));
+        forget();
+        click(ann, centre);
+        whispered("The north bookshelf is missing, 4 blocks from the lectern.");
+        check(isPage(held(ann)), "the page should stay in her hand");
+        sync(() -> {
+            for (Point point : Point.values()) {
+                point.from(centre, 2).getRelative(0, 1, 0).setType(Material.AIR);
+                point.from(centre, 2).setType(Material.AIR);
+            }
+            return null;
+        });
+        pause(10);
         desk();
         sync(() -> {
             flame(3).setType(Material.AIR);
