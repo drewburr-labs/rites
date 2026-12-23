@@ -14,9 +14,10 @@ versions=("$@")
 
 "$root/gradlew" -p "$root" --quiet clean jar
 plugin="$(ls "$root"/build/libs/rites-*.jar)"
-failed=0
 
-for version in "${versions[@]}"; do
+# Tests one version. Prints its results, and fails if any scenario did.
+test_version() {
+  local version="$1" port="$2" failed=0 work build libraries boot
   work="$here/work/$version"
   mkdir -p "$work"
   if [[ ! -f "$work/paper.jar" ]]; then
@@ -39,7 +40,7 @@ for version in "${versions[@]}"; do
   echo "eula=true" > "$work/eula.txt"
   cat > "$work/server.properties" <<PROPERTIES
 server-ip=127.0.0.1
-server-port=${PORT:-25597}
+server-port=$port
 level-type=minecraft\:flat
 generator-settings={"biome"\:"minecraft\:plains","layers"\:[{"block"\:"minecraft\:bedrock","height"\:1},{"block"\:"minecraft\:dirt","height"\:2},{"block"\:"minecraft\:grass_block","height"\:1}]}
 generate-structures=false
@@ -57,8 +58,7 @@ PROPERTIES
     (cd "$work" && timeout 600 java -Xmx2G -jar paper.jar --nogui 0<> <(:) >>console.log 2>&1) || true
     if [[ ! -f "$work/results.txt" ]]; then
       echo "$version boot $boot: no results, see $work/console.log"
-      failed=1
-      break
+      return 1
     fi
     sed "s/^/$version /" "$work/results.txt"
     ! grep -q '^FAIL' "$work/results.txt" || failed=1
@@ -67,5 +67,19 @@ PROPERTIES
     echo "$version: errors in the console"
     failed=1
   fi
+  return "$failed"
+}
+
+# The versions run side by side, each on its own port. Results are printed in order once they are in.
+mkdir -p "$here/work"
+pids=()
+for i in "${!versions[@]}"; do
+  test_version "${versions[$i]}" "$((${PORT:-25597} + i))" >"$here/work/${versions[$i]}.log" 2>&1 &
+  pids+=("$!")
+done
+failed=0
+for i in "${!versions[@]}"; do
+  wait "${pids[$i]}" || failed=1
+  cat "$here/work/${versions[$i]}.log"
 done
 exit "$failed"

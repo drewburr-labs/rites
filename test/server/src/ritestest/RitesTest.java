@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -55,6 +56,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         Bukkit.getPluginManager().registerEvents(this, this);
+        // Everything in a rite is counted in ticks, so a faster clock changes nothing but the wait.
+        String rate = System.getenv("TICK_RATE");
+        Bukkit.getServerTickManager().setTickRate(rate == null ? 200 : Float.parseFloat(rate));
         rites = (RitesPlugin) Bukkit.getPluginManager().getPlugin("Rites");
         Bukkit.getScheduler().runTaskTimer(this, () -> players.forEach(FakePlayer::tick), 1, 1);
         Bukkit.getScheduler().runTaskLater(this, () -> new Thread(this::runAll, "rites-test").start(), 40);
@@ -892,10 +896,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
         }
     }
 
-    private static void pause(int ticks) throws InterruptedException {
-        int end = Bukkit.getCurrentTick() + ticks;
-        while (Bukkit.getCurrentTick() < end) {
-            Thread.sleep(5);
-        }
+    private void pause(int ticks) throws InterruptedException {
+        CountDownLatch done = new CountDownLatch(1);
+        Bukkit.getScheduler().runTaskLater(this, done::countDown, ticks);
+        done.await();
     }
 }
