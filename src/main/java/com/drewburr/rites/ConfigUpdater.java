@@ -1,5 +1,9 @@
 package com.drewburr.rites;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -7,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 5;
+    private static final int LATEST = 6;
 
     private ConfigUpdater() {}
 
@@ -36,6 +40,24 @@ final class ConfigUpdater {
             config.setComments("tithe.seconds", defaults.getComments("tithe.seconds"));
             config.setComments("tithe.offerings", defaults.getComments("tithe.offerings"));
         }
+        if (config.contains("tithe", true) && !config.contains("tithe.monster-damage", true)) {
+            config.set("tithe.monster-damage", defaults.getDouble("tithe.monster-damage"));
+            config.setComments("tithe.monster-damage", defaults.getComments("tithe.monster-damage"));
+        }
+        updateSizes(config);
+        // There are only so many ancient cities.
+        String west = "tithe.offerings.west";
+        if ("echo_shard".equals(config.getString(west + ".item")) && config.getIntegerList(west + ".amounts").equals(List.of(2, 3, 4, 5))) {
+            config.set(west + ".amounts", List.of(1, 2, 3, 4));
+        }
+        // Life steal for a while became hearts for good.
+        config.set("tithe.life-steal", null);
+        config.set("tithe.full-moon", null);
+        if (config.contains("tithe", true)) {
+            for (String path : List.of("tithe", "tithe.sizes", "tithe.heart-loss")) {
+                config.setComments(path, defaults.getComments(path));
+            }
+        }
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));
         return true;
@@ -50,6 +72,27 @@ final class ConfigUpdater {
         if (rites != null) {
             rites.getKeys(false).forEach(id -> config.set("rites." + id + ".capacity", null));
         }
+    }
+
+    /** The first arenas were cramped, and gave no hearts. Distances the owner chose are left alone. */
+    private static void updateSizes(FileConfiguration config) {
+        if (!config.contains("tithe.sizes", true)) {
+            return;
+        }
+        List<Integer> wider = List.of(7, 10, 13, 16);
+        List<Integer> hearts = List.of(1, 3, 6, 10);
+        List<Map<?, ?>> sizes = config.getMapList("tithe.sizes");
+        boolean cramped = sizes.stream().<Object>map(size -> size.get("radius")).toList().equals(List.of(4, 6, 8, 10));
+        List<Map<Object, Object>> updated = new ArrayList<>();
+        for (Map<?, ?> size : sizes) {
+            Map<Object, Object> copy = new LinkedHashMap<>(size);
+            if (cramped) {
+                copy.put("radius", wider.get(updated.size()));
+            }
+            copy.putIfAbsent("hearts", hearts.get(Math.min(updated.size(), hearts.size() - 1)));
+            updated.add(copy);
+        }
+        config.set("tithe.sizes", updated);
     }
 
     private static void copy(Configuration from, FileConfiguration to, String path) {

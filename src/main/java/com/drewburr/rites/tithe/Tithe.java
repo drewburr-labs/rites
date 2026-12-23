@@ -23,22 +23,21 @@ public record Tithe(
         List<Size> sizes,
         double cut,
         double leastCut,
+        double monsterDamage,
         Seconds seconds,
-        FullMoon fullMoon,
-        LifeSteal lifeSteal,
         double heartLoss) implements Guide {
 
     /** The amounts are in the order of the sizes. */
     public record Offering(Material item, List<Integer> amounts) {}
 
-    /** @param leader comes with the last wave, or null */
-    public record Size(int index, int radius, int people, int minutes, List<Map<EntityType, Integer>> waves, EntityType leader) {}
+    /**
+     * @param hearts how many more than usual people have afterwards, no matter what they did before
+     * @param minutes how long an outsider who breaks it loses hearts, and the group for half as long
+     * @param leader comes with the last wave, or null
+     */
+    public record Size(int index, int radius, int people, int hearts, int minutes, List<Map<EntityType, Integer>> waves, EntityType leader) {}
 
     public record Seconds(int cut, int wave, int close) {}
-
-    public record FullMoon(int minutes, double health) {}
-
-    public record LifeSteal(double monsters, double players) {}
 
     /** What the conditions see of an altar this size. */
     AltarShape shape(Size size) {
@@ -51,7 +50,7 @@ public record Tithe(
         lines.add("Altar: " + altar.centre().getKey().getKey() + " centre, a cauldron at each point of a diamond floor of "
                 + altar.base().getKey().getKey() + ", bell within " + AltarShape.BELL_REACH);
         sizes.forEach(size -> lines.add(size.radius() + " blocks to each point (" + DiamondAltar.floor(size.radius()).size()
-                + " floor blocks): up to " + size.people() + " people, " + size.minutes() + " minutes"));
+                + " floor blocks): up to " + size.people() + " people, " + size.hearts() + " more hearts for good"));
         conditions.forEach(condition -> lines.add("To begin: " + condition.spec()));
         lines.add("Everyone inside when the bell is rung takes part. No armor or shields, only swords and axes");
         lines.add("Before the bell, right-click each cauldron with its gift: " + offerings.entrySet().stream().map(offering -> offering.getKey().label() + " "
@@ -67,15 +66,15 @@ public record Tithe(
     @Override
     public ItemStack book() {
         List<Component> pages = new ArrayList<>();
-        pages.add(RiteBook.page(name, "Grants life steal to everyone who takes part, for a while.\n\n"
-                + "You can only take life after giving up your own."));
+        pages.add(RiteBook.page(name, "Grants more hearts to everyone who takes part, for good.\n\n"
+                + "Your heart can only grow after you bleed it dry."));
         pages.add(RiteBook.page("The altar", "At its heart, " + RiteBook.name(altar.centre()) + ".\n\nA Bell within "
                 + AltarShape.BELL_REACH + " blocks of it.\n\nA Cauldron at each point of the floor: north, east, south, west."));
         pages.add(RiteBook.page("The floor", "A diamond of " + RiteBook.name(altar.base())
                 + ", level with the ground.\n\nEach row is 2 longer than the last, from 1 at the north point to the middle, then shorter again."));
-        pages.add(RiteBook.page("The sizes", "Blocks from the heart to a point, blocks of floor, most people, minutes:\n\n"
+        pages.add(RiteBook.page("The sizes", "Blocks from the heart to a point, blocks of floor, most people, hearts gained:\n\n"
                 + sizes.stream().map(size -> size.radius() + ": " + DiamondAltar.floor(size.radius()).size() + ", "
-                        + size.people() + ", " + size.minutes()).collect(Collectors.joining("\n"))));
+                        + size.people() + ", " + size.hearts()).collect(Collectors.joining("\n"))));
         pages.add(RiteBook.page("Before you begin", "Needed at the first bell:\n\n"
                 + conditions.stream().map(condition -> "- " + condition.words()).collect(Collectors.joining("\n"))
                 + "\n\nTake off all armor. Bring no shield, and only a sword or an axe."));
@@ -86,13 +85,13 @@ public record Tithe(
         pages.add(RiteBook.page("To begin", "With all four in place, step inside and ring the Bell. It takes them.\n\nThen nobody may join or"
                 + " leave.\n\nBefore that, a bare hand takes one back."));
         pages.add(RiteBook.page("The cuts", "A Cauldron glows. Everyone uses their weapon on it once.\n\nA cut lowers your hearts"
-                + " until the end. Nothing heals you.\n\nThen they come."));
+                + " until the end. Nothing heals you.\n\nThen step back from it."));
         pages.add(RiteBook.page("The waves", "Kill them all and the next Cauldron glows.\n\nFour cuts, four waves, each worse."
                 + "\n\nThen ring the Bell."));
         pages.add(RiteBook.page("The fallen", "Nobody dies here. You fall, until someone uses a hand on you and gives you a heart of theirs."
                 + "\n\nIf all fall, it breaks."));
-        pages.add(RiteBook.page("The answer", "If one still stands, all are blessed.\n\nIf whoever began it is down, for half as long."
-                + "\n\nDying ends the blessing."));
+        pages.add(RiteBook.page("The answer", "If one still stands, all are given their hearts, and keep them even in death."
+                + "\n\nA larger circle includes all that the smaller ones give."));
         pages.add(RiteBook.page("If it breaks", "The offerings are gone, and you all lose hearts for a while.\n\nAn outsider who meddles breaks it, and pays"
                 + " twice as long. Watching is safe."));
         return RiteBook.bind(name, pages);

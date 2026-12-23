@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 5
+config-version: 6
 
 magnet:
   # Reach in blocks for levels I, II and III.
@@ -121,7 +121,7 @@ rites:
       destroys-pedestal: true
       nitwit-wander-chance: 0.2
 
-# Give up your own life to take that of others. Blesses everyone in the diamond with life steal for a while.
+# Bleed your heart dry to make it grow. Gives everyone in the diamond more hearts, for good.
 # Remove this section to switch it off.
 tithe:
   name: The Tithe
@@ -139,40 +139,45 @@ tithe:
     north: { item: totem_of_undying, amounts: [1, 1, 1, 1] }
     east: { item: ghast_tear, amounts: [4, 6, 8, 10] }
     south: { item: wither_skeleton_skull, amounts: [1, 2, 3, 4] }
-    west: { item: echo_shard, amounts: [2, 3, 4, 5] }
+    west: { item: echo_shard, amounts: [1, 2, 3, 4] }
 
   # radius: blocks from the centre to each cauldron
   # people: the most who can take part. One is always enough.
-  # minutes: how long the blessing lasts
+  # hearts: how many more than usual everyone has afterwards. A larger size includes what the smaller ones give.
+  # minutes: how long an outsider who breaks the rite loses hearts. The group loses them for half as long.
   # waves: what comes after each of the four cuts. It never depends on how many people take part.
   # leader: comes with the last wave
   sizes:
-    - radius: 4
+    - radius: 7
       people: 2
+      hearts: 1
       minutes: 15
       waves:
         - { zombie: 2 }
         - { zombie: 3 }
         - { zombie: 4 }
         - { zombie: 5 }
-    - radius: 6
+    - radius: 10
       people: 4
+      hearts: 3
       minutes: 20
       waves:
         - { zombie: 3 }
         - { zombie: 3, skeleton: 1 }
         - { zombie: 4, skeleton: 2 }
         - { zombie: 5, skeleton: 3 }
-    - radius: 8
+    - radius: 13
       people: 6
+      hearts: 6
       minutes: 25
       waves:
         - { zombie: 4, skeleton: 1 }
         - { zombie: 5, skeleton: 2 }
         - { zombie: 5, skeleton: 2, wither_skeleton: 1 }
         - { zombie: 6, skeleton: 3, wither_skeleton: 2 }
-    - radius: 10
+    - radius: 16
       people: 8
+      hearts: 10
       minutes: 30
       waves:
         - { zombie: 6, skeleton: 2 }
@@ -186,22 +191,14 @@ tithe:
     maximum: 1.5
     least: 0.5
 
+  # How hard the monsters hit, on any difficulty. 1 is what the game calls normal, and hard would be 1.5.
+  monster-damage: 1.0
+
   # Seconds allowed for each round of cuts, each wave, and the closing bell.
   seconds:
     cut: 60
     wave: 180
     close: 60
 
-  # Under a full moon the blessing lasts longer and the monsters have more health.
-  full-moon:
-    minutes: 5
-    health: 1.5
-
-  # The share of melee damage that heals you.
-  life-steal:
-    monsters: 0.2
-    players: 0.1
-
-  # The share of your hearts that a broken rite costs. The group loses them for half the blessing's time,
-  # and an outsider who broke it loses them for all of it.
+  # The share of your hearts that a broken rite costs, for the "minutes" above.
   heart-loss: 0.5

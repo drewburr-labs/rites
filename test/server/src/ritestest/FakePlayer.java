@@ -42,9 +42,22 @@ final class FakePlayer {
     private int sequence;
 
     FakePlayer(String name, Location location) {
+        this(name, location, false);
+    }
+
+    /** @param returning whether to come back as they left, like a real player, instead of as someone new */
+    FakePlayer(String name, Location location, boolean returning) {
         MinecraftServer server = MinecraftServer.getServer();
         GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), name);
         handle = new ServerPlayer(server, ((CraftWorld) location.getWorld()).getHandle(), profile, ClientInformation.createDefault());
+        if (returning) {
+            server.getPlayerList().loadPlayerData(new net.minecraft.server.players.NameAndId(profile))
+                    .map(saved -> net.minecraft.world.level.storage.TagValueInput.create(
+                            net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), saved))
+                    .ifPresentOrElse(handle::load, () -> {
+                        throw new IllegalStateException(name + " was never saved");
+                    });
+        }
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         channel = new EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, handle, CommonListenerCookie.createInitial(profile, false));

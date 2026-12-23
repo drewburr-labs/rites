@@ -20,6 +20,7 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -46,6 +47,7 @@ import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -76,6 +78,7 @@ public final class TitheManager implements Listener {
     private final Relics relics;
     private final NamespacedKey cutKey;
     private final NamespacedKey downKey;
+    private final NamespacedKey damageKey;
     private final Map<Block, TitheSession> sessions = new HashMap<>();
     private final Map<Mob, Revenge> avengers = new HashMap<>();
     private final Map<UUID, Integer> bellClicks = new HashMap<>();
@@ -88,6 +91,7 @@ public final class TitheManager implements Listener {
         this.relics = relics;
         relics.keepGiftsWhere(block -> tithe != null && DiamondAltar.isCauldron(block));
         this.cutKey = new NamespacedKey(plugin, "tithe_cut");
+        this.damageKey = new NamespacedKey(plugin, "tithe_damage");
         this.downKey = new NamespacedKey(plugin, "tithe_down");
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1, TitheSession.PERIOD);
     }
@@ -106,6 +110,10 @@ public final class TitheManager implements Listener {
         sessions.clear();
         avengers.keySet().forEach(Entity::remove);
         avengers.clear();
+    }
+
+    NamespacedKey damageKey() {
+        return damageKey;
     }
 
     NamespacedKey cutKey() {
@@ -402,6 +410,10 @@ public final class TitheManager implements Listener {
             inside.forEach(player -> whisper(player, "There is only room for " + size.people() + "."));
             return;
         }
+        if (inside.stream().allMatch(player -> fates.hearts(player.getUniqueId()) >= size.hearts())) {
+            inside.forEach(player -> whisper(player, "This circle has nothing left to give you."));
+            return;
+        }
         String missing = findMissingGift(centre, size);
         if (missing != null) {
             whisper(caller, missing);
@@ -413,7 +425,7 @@ public final class TitheManager implements Listener {
             return;
         }
         // Nothing is lost until here, where everything needed to begin is known to be right.
-        TitheSession session = new TitheSession(this, tithe, size, centre, caller, inside, takeGifts(centre, size));
+        TitheSession session = new TitheSession(this, tithe, size, centre, inside, takeGifts(centre, size));
         sessions.put(centre, session);
         session.open();
     }
@@ -563,9 +575,22 @@ public final class TitheManager implements Listener {
             session.interfere(culprit);
         } else if (giver.down || culprit != null) {
             event.setCancelled(true);
-        } else if (event.getFinalDamage() >= victim.getHealth() && event.getCause() != DamageCause.KILL && event.getCause() != DamageCause.VOID) {
+        } else if (event.getFinalDamage() >= victim.getHealth() - 0.01 && event.getCause() != DamageCause.KILL && event.getCause() != DamageCause.VOID) {
             event.setCancelled(true);
-            session.down(giver);
+            session.strikeDown(giver, damager == null ? null : attacker(damager), event.getFinalDamage());
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onLaunch(ProjectileLaunchEvent event) {
+        TitheSession session = event.getEntity().getShooter() instanceof Mob shooter ? sessionOf(shooter) : null;
+        if (session == null) {
+            return;
+        }
+        session.onShot(event.getEntity());
+        if (event.getEntity() instanceof AbstractArrow arrow) {
+            // An arrow's own number is not what it deals. From a skeleton that is about 4.
+            arrow.setDamage(arrow.getDamage() * session.strength(4));
         }
     }
 

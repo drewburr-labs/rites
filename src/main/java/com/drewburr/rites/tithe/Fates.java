@@ -1,11 +1,13 @@
 package com.drewburr.rites.tithe;
 
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -15,51 +17,47 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
-import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * What a tithe leaves people with: life steal, or missing hearts. Both only run down while the player is online,
- * so nobody can wait out a punishment, and both survive a restart.
+ * What a tithe leaves people with: more hearts for good, or fewer for a while. A loss only runs down while the
+ * player is online, so nobody can wait it out. Both survive a restart.
  */
 public final class Fates implements Listener {
     private static final int SAVE_EVERY = 60;
 
     private static final class Fate {
-        int blessed;
-        int blessedFrom;
+        /** How many more hearts than usual they have. */
+        int hearts;
         int bereft;
         /** Set when a rite ended well while the player was offline. */
         boolean healed;
-        BossBar bar;
 
         boolean isOver() {
-            return blessed <= 0 && bereft <= 0 && !healed;
+            return hearts <= 0 && bereft <= 0 && !healed;
         }
     }
 
     private final JavaPlugin plugin;
     private final NamespacedKey lossKey;
+    private final NamespacedKey heartsKey;
     private final File file;
     private final Map<UUID, Fate> fates = new HashMap<>();
-    private Tithe.LifeSteal lifeSteal = new Tithe.LifeSteal(0.2, 0.1);
+    private final Set<UUID> dead = new HashSet<>();
     private double loss = 0.5;
     private int sinceSave;
 
     public Fates(JavaPlugin plugin) {
         this.plugin = plugin;
         this.lossKey = new NamespacedKey(plugin, "heart_loss");
+        this.heartsKey = new NamespacedKey(plugin, "tithe_hearts");
         this.file = new File(plugin.getDataFolder(), "fates.yml");
         read();
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 20, 20);
@@ -68,24 +66,28 @@ public final class Fates implements Listener {
     /** Keeps the current values if the tithe is switched off, so what it already gave runs out normally. */
     public void configure(Tithe tithe) {
         if (tithe != null) {
-            lifeSteal = tithe.lifeSteal();
             loss = tithe.heartLoss();
         }
     }
 
-    /** Starts the blessing again from the beginning. It never adds up. */
-    void bless(UUID id, int seconds) {
+    /** Raises someone's hearts to this many more than usual, and heals them. They keep what they have if it is more. */
+    void bless(UUID id, int hearts) {
         Fate fate = fates.computeIfAbsent(id, key -> new Fate());
-        fate.blessed = seconds;
-        fate.blessedFrom = seconds;
+        boolean grew = hearts > fate.hearts;
+        fate.hearts = Math.max(fate.hearts, hearts);
         Player player = plugin.getServer().getPlayer(id);
         if (player == null) {
             fate.healed = true;
         } else {
+            grow(player, fate.hearts);
             heal(player);
-            show(player, fate);
+            tell(player, grew ? describe(fate.hearts) : "You already had all that this circle can give.");
         }
         save();
+    }
+
+    private static String describe(int hearts) {
+        return "Your heart has grown. You now have " + hearts + (hearts == 1 ? " heart" : " hearts") + " more than you were born with.";
     }
 
     /** Takes hearts for this long, or leaves a longer loss as it is. */
@@ -115,8 +117,9 @@ public final class Fates implements Listener {
         return true;
     }
 
-    public int blessedSeconds(UUID id) {
-        return fates.containsKey(id) ? fates.get(id).blessed : 0;
+    /** How many more hearts than usual this player has earned. */
+    public int hearts(UUID id) {
+        return fates.containsKey(id) ? fates.get(id).hearts : 0;
     }
 
     public int bereftSeconds(UUID id) {
@@ -129,23 +132,14 @@ public final class Fates implements Listener {
             if (fate == null) {
                 continue;
             }
-            if (fate.blessed > 0) {
-                fate.blessed--;
-                if (fate.blessed == 60) {
-                    tell(player, "The hunger fades. One minute is left.");
-                }
-                if (fate.blessed == 0) {
-                    tell(player, "The hunger has left you.");
-                }
-                show(player, fate);
-            }
+            // Dying gives players a new body, without any of this.
+            grow(player, fate.hearts);
             if (fate.bereft > 0) {
                 fate.bereft--;
                 if (fate.bereft == 0) {
                     restore(player);
                     tell(player, "Your heart is whole again.");
                 } else {
-                    // Dying gives players a new body, without the loss.
                     lose(player);
                 }
             }
@@ -153,26 +147,24 @@ public final class Fates implements Listener {
                 fates.remove(player.getUniqueId());
             }
         }
-        if (++sinceSave >= SAVE_EVERY && !fates.isEmpty()) {
+        if (++sinceSave >= SAVE_EVERY && fates.values().stream().anyMatch(fate -> fate.bereft > 0)) {
             save();
         }
     }
 
-    private void show(Player player, Fate fate) {
-        if (fate.blessed <= 0) {
-            if (fate.bar != null) {
-                player.hideBossBar(fate.bar);
-                fate.bar = null;
-            }
+    /** Unlike a loss this is saved with the player. Otherwise they would come back with no more health than usual. */
+    private void grow(Player player, int hearts) {
+        AttributeInstance health = player.getAttribute(Attribute.MAX_HEALTH);
+        if (health == null) {
             return;
         }
-        Component name = Component.text("Life steal " + fate.blessed / 60 + ":" + String.format("%02d", fate.blessed % 60), NamedTextColor.RED);
-        float progress = Math.clamp((float) fate.blessed / fate.blessedFrom, 0f, 1f);
-        if (fate.bar == null) {
-            fate.bar = BossBar.bossBar(name, progress, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+        AttributeModifier current = health.getModifier(heartsKey);
+        if ((current == null ? 0 : current.getAmount()) != hearts * 2) {
+            health.removeModifier(heartsKey);
+            if (hearts > 0) {
+                health.addModifier(new AttributeModifier(heartsKey, hearts * 2, AttributeModifier.Operation.ADD_NUMBER));
+            }
         }
-        fate.bar.name(name).progress(progress);
-        player.showBossBar(fate.bar);
     }
 
     private void lose(Player player) {
@@ -205,61 +197,56 @@ public final class Fates implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onHit(EntityDamageByEntityEvent event) {
-        boolean isMelee = event.getCause() == DamageCause.ENTITY_ATTACK || event.getCause() == DamageCause.ENTITY_SWEEP_ATTACK;
-        if (!isMelee || !(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof LivingEntity victim)
-                || victim instanceof ArmorStand || victim.equals(player) || blessedSeconds(player.getUniqueId()) <= 0) {
-            return;
-        }
-        double taken = Math.min(event.getFinalDamage(), victim.getHealth());
-        double amount = taken * (victim instanceof Player ? lifeSteal.players() : lifeSteal.monsters());
-        if (amount > 0 && !player.isDead()) {
-            player.heal(amount, EntityRegainHealthEvent.RegainReason.MAGIC);
-        }
+    public void onDeath(PlayerDeathEvent event) {
+        dead.add(event.getEntity().getUniqueId());
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onDeath(PlayerDeathEvent event) {
-        Fate fate = fates.get(event.getEntity().getUniqueId());
-        if (fate != null && fate.blessed > 0) {
-            fate.blessed = 0;
-            show(event.getEntity(), fate);
-            tell(event.getEntity(), "The hunger died with you.");
-            save();
+    @EventHandler
+    public void onRespawn(PlayerPostRespawnEvent event) {
+        Player player = event.getPlayer();
+        Fate fate = fates.get(player.getUniqueId());
+        // Coming back from the End is a respawn as well, and should not heal.
+        boolean died = dead.remove(player.getUniqueId());
+        if (fate == null) {
+            return;
+        }
+        grow(player, fate.hearts);
+        if (fate.bereft > 0) {
+            lose(player);
+        }
+        if (died) {
+            heal(player);
         }
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Fate fate = fates.get(event.getPlayer().getUniqueId());
+        Player player = event.getPlayer();
+        Fate fate = fates.get(player.getUniqueId());
+        grow(player, fate == null ? 0 : fate.hearts);
         if (fate == null) {
             return;
         }
         if (fate.bereft > 0) {
-            lose(event.getPlayer());
+            lose(player);
         }
         if (fate.healed) {
             fate.healed = false;
-            heal(event.getPlayer());
+            heal(player);
+            tell(player, describe(fate.hearts));
+            save();
         }
-        show(event.getPlayer(), fate);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        Fate fate = fates.get(event.getPlayer().getUniqueId());
-        if (fate != null) {
-            fate.bar = null;
+        if (fates.containsKey(event.getPlayer().getUniqueId())) {
             save();
         }
     }
 
     public void close() {
         for (Player player : plugin.getServer().getOnlinePlayers()) {
-            Fate fate = fates.get(player.getUniqueId());
-            if (fate != null && fate.bar != null) {
-                player.hideBossBar(fate.bar);
-            }
             restore(player);
         }
         save();
@@ -274,8 +261,7 @@ public final class Fates implements Listener {
             }
             try {
                 Fate fate = new Fate();
-                fate.blessed = section.getInt("blessed");
-                fate.blessedFrom = Math.max(1, section.getInt("blessed-from"));
+                fate.hearts = Math.max(0, section.getInt("hearts"));
                 fate.bereft = section.getInt("bereft");
                 fate.healed = section.getBoolean("healed");
                 fates.put(UUID.fromString(id), fate);
@@ -290,8 +276,7 @@ public final class Fates implements Listener {
         YamlConfiguration saved = new YamlConfiguration();
         fates.forEach((id, fate) -> {
             if (!fate.isOver()) {
-                saved.set(id + ".blessed", fate.blessed);
-                saved.set(id + ".blessed-from", fate.blessedFrom);
+                saved.set(id + ".hearts", fate.hearts);
                 saved.set(id + ".bereft", fate.bereft);
                 saved.set(id + ".healed", fate.healed);
             }

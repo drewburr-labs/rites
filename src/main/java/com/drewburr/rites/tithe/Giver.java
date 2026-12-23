@@ -7,6 +7,8 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Pose;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 /** Someone taking part in a tithe. Nothing done to them here is saved with the player, so a crash can't make it last. */
 final class Giver {
@@ -75,7 +77,7 @@ final class Giver {
             player.setSprinting(false);
             player.setCollidable(false);
             player.setPose(Pose.SNEAKING, true);
-            player.setFireTicks(0);
+            cleanse();
         }
     }
 
@@ -86,8 +88,24 @@ final class Giver {
         lower(number, cut);
         free();
         player.setHealth(Math.min(RAISED, most(player)));
-        // A moment to get away from whatever brought them down.
-        player.setNoDamageTicks(40);
+        shelter();
+    }
+
+    /** Ends what would go on hurting them by itself, such as withering and burning. */
+    private void cleanse() {
+        player.setFireTicks(0);
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            if (effect.getType().getEffectCategory() == PotionEffectType.Category.HARMFUL) {
+                player.removePotionEffect(effect.getType());
+            }
+        }
+    }
+
+    /** Two seconds to get away from whatever brought them down. */
+    private void shelter() {
+        // The game stops protecting for the last 10 ticks, and until then lets through what a blow has over the last one.
+        player.setNoDamageTicks(50);
+        player.setLastDamage(10000);
     }
 
     private void free() {
@@ -116,6 +134,8 @@ final class Giver {
         free();
         if (!player.isDead()) {
             player.setHealth(Math.clamp(player.getHealth(), Math.min(RAISED, most(player)), most(player)));
+            cleanse();
+            shelter();
         }
     }
 }

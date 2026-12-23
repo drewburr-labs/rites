@@ -4,6 +4,7 @@ import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.RiteBook;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,6 +16,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Color;
+import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -24,6 +26,7 @@ import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.AbstractSkeleton;
@@ -54,6 +57,8 @@ public final class TitheSession {
     /** Seconds an outsider can live inside. */
     private static final int DEADLY = 5;
     private static final int QUIET = 40;
+    /** Between the last cut and the wave, so that nobody is caught standing where it rises. */
+    private static final int RISE_TICKS = 60;
 
     private enum Act { CUT, WAVE, CLOSE }
 
@@ -61,14 +66,13 @@ public final class TitheSession {
     private final Tithe tithe;
     private final Tithe.Size size;
     private final Block centre;
-    private final UUID caller;
-    private final boolean fullMoon;
     private final Map<UUID, Giver> givers = new LinkedHashMap<>();
     private final Map<UUID, Integer> trespassers = new HashMap<>();
     private final Map<Player, Integer> quietUntil = new HashMap<>();
     private final List<ItemStack> gifts;
     private final List<BlockDisplay> blood = new ArrayList<>();
     private final List<Mob> monsters = new ArrayList<>();
+    private final List<Projectile> missiles = new ArrayList<>();
     private final BossBar bar;
     private BlockDisplay glow;
 
@@ -77,16 +81,16 @@ public final class TitheSession {
     private int index;
     private int ticks;
     private int actTicks;
+    /** Whether the monsters of this wave have come. */
+    private boolean risen;
     private boolean over;
 
-    TitheSession(TitheManager manager, Tithe tithe, Tithe.Size size, Block centre, Player caller, List<Player> players, List<ItemStack> gifts) {
+    TitheSession(TitheManager manager, Tithe tithe, Tithe.Size size, Block centre, List<Player> players, List<ItemStack> gifts) {
         this.manager = manager;
         this.tithe = tithe;
         this.size = size;
         this.centre = centre;
-        this.caller = caller.getUniqueId();
         this.gifts = gifts;
-        this.fullMoon = centre.getWorld().getMoonPhase() == io.papermc.paper.world.MoonPhase.FULL_MOON;
         players.forEach(player -> givers.put(player.getUniqueId(), new Giver(player, manager.cutKey(), manager.downKey())));
         this.bar = BossBar.bossBar(Component.text(tithe.name(), NamedTextColor.DARK_RED), 1, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
     }
@@ -187,6 +191,7 @@ public final class TitheSession {
         if (giver.cut(index + 1, tithe.cut(), tithe.leastCut())) {
             whisper(player, "Your blood is taken.");
         } else {
+            say(player, "You had too little left for the cut.", NamedTextColor.GRAY);
             down(giver);
         }
         checkCuts();
@@ -199,8 +204,15 @@ public final class TitheSession {
         }
         act = Act.WAVE;
         actTicks = 0;
+        risen = false;
         glow(null);
         fill(cauldron(point()));
+        sound(Sound.ENTITY_WARDEN_EMERGE, 1.2f);
+        hintAll();
+    }
+
+    private void rise() {
+        risen = true;
         sound(Sound.ENTITY_WITHER_SPAWN, 1.4f);
         for (Map.Entry<EntityType, Integer> entry : size.waves().get(index).entrySet()) {
             for (int i = 0; i < entry.getValue(); i++) {
@@ -255,9 +267,22 @@ public final class TitheSession {
         } else if (mob instanceof AbstractSkeleton) {
             equipment.setItemInMainHand(new ItemStack(Material.BOW));
         }
+        // On higher difficulties some zombies get extra health, and call others that the rite knows nothing about.
+        clear(mob.getAttribute(Attribute.MAX_HEALTH));
+        AttributeInstance reinforcements = mob.getAttribute(Attribute.SPAWN_REINFORCEMENTS);
+        if (reinforcements != null) {
+            clear(reinforcements);
+            reinforcements.setBaseValue(0);
+        }
+        temper(mob);
+        AttributeInstance sight = mob.getAttribute(Attribute.FOLLOW_RANGE);
+        if (sight != null) {
+            // Some would lose their way to the far side of the larger arenas.
+            sight.setBaseValue(Math.max(sight.getBaseValue(), size.radius() * 2 + 8));
+        }
         AttributeInstance health = mob.getAttribute(Attribute.MAX_HEALTH);
         if (health != null) {
-            health.setBaseValue(health.getBaseValue() * (leader ? 3 : 1) * (fullMoon ? tithe.fullMoon().health() : 1));
+            health.setBaseValue(health.getBaseValue() * (leader ? 3 : 1));
             mob.setHealth(health.getValue());
         }
         if (leader) {
@@ -270,7 +295,41 @@ public final class TitheSession {
         }
     }
 
-    /** A free spot on the floor, away from people if there is one. */
+    private static void clear(AttributeInstance attribute) {
+        if (attribute != null) {
+            List.copyOf(attribute.getModifiers()).forEach(attribute::removeModifier);
+        }
+    }
+
+    /** Makes a monster hit as hard as configured. Its weapon only counts a moment after it is given. */
+    private void temper(Mob mob) {
+        AttributeInstance damage = mob.getAttribute(Attribute.ATTACK_DAMAGE);
+        if (damage != null) {
+            damage.removeModifier(manager.damageKey());
+            damage.addTransientModifier(new AttributeModifier(manager.damageKey(), strength(damage.getValue()) - 1,
+                    AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        }
+    }
+
+    /** Remembers what the monsters shoot, because it can outlast the rite. */
+    void onShot(Projectile missile) {
+        missiles.add(missile);
+    }
+
+    /** What to multiply this much damage by, so that the game's own change for the difficulty cancels out. */
+    double strength(double damage) {
+        double wanted = damage * tithe.monsterDamage();
+        Difficulty difficulty = centre.getWorld().getDifficulty();
+        double needed = switch (difficulty) {
+            case HARD -> wanted / 1.5;
+            // The game halves it and adds 1, unless it was less than 2.
+            case EASY -> wanted > 2 ? (wanted - 1) * 2 : wanted;
+            default -> wanted;
+        };
+        return damage <= 0 ? 1 : needed / damage;
+    }
+
+    /** A free spot on the floor around the cauldron of this wave, away from people if there is one. */
     private Location spawnPlace() {
         List<Location> free = new ArrayList<>();
         DiamondAltar.floor(size.radius()).forEach(tile -> {
@@ -282,11 +341,14 @@ public final class TitheSession {
         if (free.isEmpty()) {
             return centre.getLocation().add(0.5, 1, 0.5);
         }
+        int count = size.waves().get(index).values().stream().mapToInt(Integer::intValue).sum();
+        Location mouth = cauldron(point()).getLocation().add(0.5, 0, 0.5);
+        free.sort(Comparator.comparingDouble(mouth::distanceSquared));
         List<Location> away = free.stream()
                 .filter(place -> online().stream().noneMatch(player -> player.getWorld().equals(place.getWorld())
                         && player.getLocation().distanceSquared(place) < 9)).toList();
         List<Location> choice = away.isEmpty() ? free : away;
-        return choice.get(ThreadLocalRandom.current().nextInt(choice.size()));
+        return choice.get(ThreadLocalRandom.current().nextInt(Math.min(choice.size(), Math.max(8, count * 2))));
     }
 
     void onBell(Giver giver) {
@@ -295,6 +357,22 @@ public final class TitheSession {
             return;
         }
         succeed();
+    }
+
+    /** Lets someone fall to a blow that would have killed them, and tells them what it was. */
+    void strikeDown(Giver giver, Entity attacker, double damage) {
+        if (over || giver.down) {
+            return;
+        }
+        String who = attacker == null ? "You were hurt" : isMonster(attacker) && attacker.customName() != null ? "The Collector hit you"
+                : "A " + attacker.getType().getKey().getKey().replace('_', ' ') + " hit you";
+        say(giver.player, who + " for " + hearts(damage) + ", and you had " + hearts(giver.player.getHealth()) + " left.", NamedTextColor.GRAY);
+        down(giver);
+    }
+
+    private static String hearts(double health) {
+        String number = new java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT)).format(health / 2);
+        return number + (number.equals("1") ? " heart" : " hearts");
     }
 
     /** Lets someone fall instead of dying. */
@@ -396,6 +474,7 @@ public final class TitheSession {
         ticks += PERIOD;
         actTicks += PERIOD;
         monsters.removeIf(monster -> !monster.isValid());
+        missiles.removeIf(missile -> !missile.isValid());
         String broken = findBreak();
         if (broken != null) {
             fail(broken, null);
@@ -404,7 +483,14 @@ public final class TitheSession {
         if (findMissiles()) {
             return;
         }
-        if (act == Act.WAVE && monsters.isEmpty()) {
+        if (act == Act.WAVE && !risen) {
+            if (actTicks >= RISE_TICKS) {
+                rise();
+            } else {
+                Location mouth = cauldron(point()).getLocation().add(0.5, 0.3, 0.5);
+                mouth.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, mouth, 6, 1.2, 0.2, 1.2, 0.02);
+            }
+        } else if (act == Act.WAVE && monsters.isEmpty()) {
             endWave();
         }
         int limit = limit();
@@ -435,7 +521,7 @@ public final class TitheSession {
     private String title() {
         return switch (act) {
             case CUT -> tithe.name() + ": cut " + (index + 1) + " of 4";
-            case WAVE -> tithe.name() + ": wave " + (index + 1) + " of 4, " + monsters.size() + " left";
+            case WAVE -> tithe.name() + ": wave " + (index + 1) + " of 4, " + (risen ? monsters.size() + " left" : "they are coming");
             case CLOSE -> tithe.name() + ": the bell";
         };
     }
@@ -532,6 +618,7 @@ public final class TitheSession {
             hint(giver);
         }
         for (Mob monster : monsters) {
+            temper(monster);
             // The last few glow, so nobody has to go looking for them.
             monster.setGlowing(monsters.size() <= 2);
             if (DiamondAltar.beyond(centre, size.radius(), monster.getLocation()) > LEAVE_DISTANCE) {
@@ -583,19 +670,19 @@ public final class TitheSession {
         }
     }
 
-    /** A red line around the floor that thickens with every cut. */
+    /** A red wall around the floor that rises with every cut. */
     private void drawEdge() {
         int given = act == Act.CUT ? index : index + 1;
-        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(180 + 15 * given, 0, 0), 0.8f + 0.3f * given);
+        Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(180 + 15 * given, 0, 0), 0.8f + 0.2f * given);
         double reach = size.radius() + 0.5;
-        Location middle = centre.getLocation().add(0.5, 0.15, 0.5);
+        Location middle = centre.getLocation().add(0.5, 0.15 + 0.35 * given, 0.5);
         int points = size.radius() * 3;
         for (int i = 0; i < points; i++) {
             double along = reach * i / points;
             double across = reach - along;
             double[][] sides = {{along, -across}, {across, along}, {-along, across}, {-across, -along}};
             for (double[] side : sides) {
-                middle.getWorld().spawnParticle(Particle.DUST, middle.clone().add(side[0], 0, side[1]), 1 + given / 2, 0.05, 0.05 + 0.1 * given, 0.05, dust);
+                middle.getWorld().spawnParticle(Particle.DUST, middle.clone().add(side[0], 0, side[1]), 1 + given, 0.05, 0.05 + 0.25 * given, 0.05, dust);
             }
         }
     }
@@ -612,7 +699,7 @@ public final class TitheSession {
         String label = point().label();
         manager.whisper(giver.player, giver.down ? "You are down." : switch (act) {
             case CUT -> giver.cuts > index ? "Others have yet to give." : "The " + label + " wants your blood.";
-            case WAVE -> "Take their lives.";
+            case WAVE -> risen ? "Take their lives." : "They are coming. Step back.";
             case CLOSE -> "End it as it began.";
         });
     }
@@ -620,18 +707,10 @@ public final class TitheSession {
     // Endings
 
     private void succeed() {
-        int minutes = minutes();
-        Giver first = givers.get(caller);
-        int seconds = minutes * 60 / (first.isStanding() ? 1 : 2);
         List<Player> players = online();
         close();
-        players.forEach(player -> {
-            say(player, "What you gave comes back to you, and it is hungry.", NamedTextColor.DARK_RED);
-            if (!first.isStanding()) {
-                say(player, first.name + " fell, and half of it is lost.", NamedTextColor.GRAY);
-            }
-        });
-        givers.keySet().forEach(id -> manager.fates().bless(id, seconds));
+        players.forEach(player -> say(player, "What you gave comes back to you, and more.", NamedTextColor.DARK_RED));
+        givers.keySet().forEach(id -> manager.fates().bless(id, size.hearts()));
         for (Point point : Point.values()) {
             Location place = cauldron(point).getLocation().add(0.5, 1, 0.5);
             place.getWorld().spawnParticle(Particle.DUST, place, 60, 0.3, 1, 0.3, new Particle.DustOptions(Color.RED, 2));
@@ -641,10 +720,6 @@ public final class TitheSession {
         sound(Sound.ITEM_TOTEM_USE, 0.7f);
         monsters.forEach(Entity::remove);
         monsters.clear();
-    }
-
-    private int minutes() {
-        return size.minutes() + (fullMoon ? tithe.fullMoon().minutes() : 0);
     }
 
     private void fail(String reason, Player intruder) {
@@ -662,9 +737,9 @@ public final class TitheSession {
             middle.getWorld().getPlayers().stream()
                     .filter(player -> players.contains(player) || player.equals(intruder) || player.getLocation().distance(middle) <= NEARBY)
                     .forEach(player -> player.sendMessage(message));
-            manager.fates().bereave(intruder.getUniqueId(), minutes() * 60);
+            manager.fates().bereave(intruder.getUniqueId(), size.minutes() * 60);
         }
-        givers.keySet().forEach(id -> manager.fates().bereave(id, minutes() * 60 / 2));
+        givers.keySet().forEach(id -> manager.fates().bereave(id, size.minutes() * 60 / 2));
         sound(Sound.ENTITY_WITHER_DEATH, 0.8f);
         if (intruder == null) {
             monsters.forEach(Entity::remove);
@@ -674,7 +749,7 @@ public final class TitheSession {
         monsters.clear();
     }
 
-    /** Ends without a blessing or a penalty, as when the server stops. */
+    /** Ends without a reward or a penalty, as when the server stops. */
     void cancel() {
         if (over) {
             return;
@@ -689,6 +764,8 @@ public final class TitheSession {
     private void close() {
         over = true;
         online().forEach(player -> player.hideBossBar(bar));
+        missiles.forEach(Entity::remove);
+        missiles.clear();
         givers.values().forEach(Giver::release);
         blood.forEach(Entity::remove);
         blood.clear();

@@ -21,6 +21,6 @@ class DiamondTest {
 
     @Test
     void sizesNeedAsMuchFloorAsPromised() {
-        assertEquals(List.of(40, 84, 144, 220), IntStream.of(4, 6, 8, 10).mapToObj(radius -> AltarShape.diamond(radius).size()).toList());
+        assertEquals(List.of(112, 220, 364, 544), IntStream.of(7, 10, 13, 16).mapToObj(radius -> AltarShape.diamond(radius).size()).toList());
     }
 }

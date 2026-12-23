@@ -60,7 +60,7 @@ If the rite breaks, or dawn comes first, the candles go out, one of them is dest
 
 ## The Tithe
 
-Grants **life steal** for a while to everyone who takes part. Melee hits heal 20% of the damage they do, or 10% against players. Dying ends it. Repeating the rite starts the time again instead of adding to it, and the time only runs while you are online.
+Grants **more hearts, for good**, to everyone who takes part. You keep them when you die. The size of the altar decides how many hearts you end up with, and a larger one includes everything the smaller ones give, so you can skip straight to the hardest. A size you have outgrown gives you nothing, but you can still help others through it.
 
 ### The altar
 
@@ -68,32 +68,32 @@ Grants **life steal** for a while to everyone who takes part. Melee hits heal 20
 - A diamond floor of red nether bricks, level with the ground
 - A cauldron at each of its four points, level with the crying obsidian
 
-The larger the diamond, the longer the blessing and the worse the monsters. The number of people is a limit, not a requirement.
+The larger the diamond, the more hearts and the worse the monsters. The number of people is a limit, not a requirement.
 
-| Center to point | Floor blocks | Most people | Lasts |
+| Center to point | Floor blocks | Most people | Hearts afterwards |
 |---|---|---|---|
-| 4 | 40 | 2 | 15 minutes |
-| 6 | 84 | 4 | 20 minutes |
-| 8 | 144 | 6 | 25 minutes |
-| 10 | 220 | 8 | 30 minutes |
+| 7 | 112 | 2 | 11 |
+| 10 | 220 | 4 | 13 |
+| 13 | 364 | 6 | 16 |
+| 16 | 544 | 8 | 20 |
 
 ### The rite
 
-1. Put the offerings on the cauldrons: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 2 to 5 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
+1. Put the offerings on the cauldrons: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 1 to 4 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
 2. At night, everyone steps inside without armor or shields, and one of you rings the bell. If everything is right, the bell takes the offerings and the rite begins. If not, it says why and nothing is lost.
 3. One cauldron glows, starting in the north. Everyone right-clicks it with a sword or an axe. Each cut lowers your maximum by a heart and a half until the end, and always costs at least half a heart.
-4. Kill everything that comes. Then the next cauldron glows.
+4. Step back. Three seconds after the last cut, monsters rise around that cauldron. Kill them all, and the next cauldron glows.
 5. After the fourth wave, ring the bell.
 
-Nothing heals you during the rite. The monsters drop nothing, harm no blocks, and ignore everyone outside. A full moon adds five minutes and makes them tougher.
+Nothing heals you during the rite. The monsters drop nothing, harm no blocks, and ignore everyone outside. They hit as hard as on normal difficulty, whatever yours is, unless you change `monster-damage`.
 
-You don't die in the rite. You fall, and someone can raise you by right-clicking you, which costs them a heart. If one person is still standing at the end, everyone is blessed, but if whoever rang the bell to begin is down, for half as long. Losing your connection counts as falling.
+You don't die in the rite. You fall, and someone can raise you by right-clicking you, which costs them a heart. If one person is still standing at the end, everyone gets their hearts. Losing your connection counts as falling. When you are raised, and when the rite ends, withering and burning stop and nothing can hurt you for two seconds.
 
-The rite breaks if everyone is down, or if anyone leaves, wears armor, holds a shield, fights with anything but a sword or an axe, or takes too long. Everyone in it then loses half their hearts for half as long as the blessing would have lasted.
+The rite breaks if everyone is down, or if anyone leaves, wears armor, holds a shield, fights with anything but a sword or an axe, or takes too long. Everyone in it then loses half their hearts for 7.5 to 15 minutes, depending on the size. The time only runs while you are online.
 
 ### Outsiders
 
-Watching from outside is safe. Stepping inside hurts more every second and kills in about five, whatever you wear, but doesn't break the rite. Hitting, healing or raising anyone, hitting a monster, touching a block, or sending anything in does. Whoever does it is named to everyone nearby, loses half their hearts for as long as the blessing would have lasted, and has the remaining monsters to deal with.
+Watching from outside is safe. Stepping inside hurts more every second and kills in about five, whatever you wear, but doesn't break the rite. Hitting, healing or raising anyone, hitting a monster, touching a block, or sending anything in does. Whoever does it is named to everyone nearby, loses half their hearts for twice as long as the group, and has the remaining monsters to deal with.
 
 ## Helpers
 

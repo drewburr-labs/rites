@@ -65,12 +65,9 @@ public final class TitheLoader {
                 new DiamondAltar(block(config.getString("altar.centre", "")), block(config.getString("altar.base", ""))),
                 config.getStringList("conditions").stream().map(Condition::parse).toList(),
                 offerings, List.copyOf(sizes), cut, least,
+                Math.clamp(config.getDouble("monster-damage", 1), 0.1, 10),
                 new Tithe.Seconds(seconds(config, "cut", 60),
                         seconds(config, "wave", 180), seconds(config, "close", 60)),
-                new Tithe.FullMoon(Math.max(0, config.getInt("full-moon.minutes", 5)),
-                        Math.clamp(config.getDouble("full-moon.health", 1.5), 0.1, 10)),
-                new Tithe.LifeSteal(Math.clamp(config.getDouble("life-steal.monsters", 0.2), 0, 1),
-                        Math.clamp(config.getDouble("life-steal.players", 0.1), 0, 1)),
                 loss);
     }
 
@@ -95,7 +92,7 @@ public final class TitheLoader {
         if (waves.size() != Point.values().length) {
             throw new IllegalArgumentException("each size needs four waves");
         }
-        return new Tithe.Size(index, radius, number(config, "people"), number(config, "minutes"), waves,
+        return new Tithe.Size(index, radius, number(config, "people"), number(config, "hearts"), number(config, "minutes"), waves,
                 config.get("leader") == null ? null : monster(config.get("leader")));
     }
 
