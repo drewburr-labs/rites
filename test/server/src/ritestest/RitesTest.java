@@ -159,6 +159,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("tithe: an arrow in the air doesn't kill once it is over", this::titheLateArrow);
                 fresh("tithe: withering doesn't kill once it is over", this::titheLateWither);
                 fresh("tithe: the raised are safe for a moment", this::titheRaisedSafe);
+                fresh("tithe: monsters stay inside", this::titheConfined);
                 fresh("tithe: monsters cross the largest", this::titheCross);
                 fresh("tithe: one person may try the largest", this::titheLargest);
                 fresh("tithe: when it refuses to begin", this::titheRefusals);
@@ -1618,6 +1619,50 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         about(health(ben), 1, "it should only last a moment");
+    }
+
+    private void titheConfined() throws Exception {
+        secondWave();
+        double[] furthest = {-100};
+        int[] shoves = {0};
+        sync(() -> {
+            // Only the skeletons, and close to the edge, so that backing away from her leads out.
+            monsters().stream().filter(monster -> monster.getType() != org.bukkit.entity.EntityType.SKELETON).forEach(Entity::remove);
+            check(monsters().size() == 3, "three skeletons should be left");
+            monsters().forEach(monster -> {
+                monster.teleport(at(8, 7));
+                monster.setAI(true);
+            });
+            ann.bukkit.teleport(at(6, 5));
+            return null;
+        });
+        for (int i = 0; i < 300; i++) {
+            int turn = i;
+            sync(() -> {
+                ann.bukkit.setHealth(ann.bukkit.getAttribute(Attribute.MAX_HEALTH).getValue());
+                ann.bukkit.teleport(at(6, 5));
+                for (Mob monster : monsters()) {
+                    furthest[0] = Math.max(furthest[0], DiamondAltar.beyond(centre, LARGE, monster.getLocation()));
+                    if (turn % 40 == 39) {
+                        // As hard as a knockback sword hits.
+                        monster.setVelocity(new Vector(0.8, 0.4, 0.8));
+                        shoves[0]++;
+                    }
+                }
+                return null;
+            });
+            pause(2);
+        }
+        check(bereft(ann) == 0 && sync(this::monsters).size() == 3 && shoves[0] == 21, "the fight should go on, shoves: " + shoves[0]);
+        check(furthest[0] > -1.5, "they should have been at the edge, got to " + furthest[0]);
+        check(furthest[0] < 2.5, "they should not get out, got " + furthest[0] + " beyond");
+        getSLF4JLogger().info("CONFINED furthest {}", furthest[0]);
+        sync(() -> {
+            monsters().getFirst().teleport(at(20, 20));
+            return null;
+        });
+        pause(4);
+        check(sync(() -> monsters().stream().allMatch(monster -> DiamondAltar.beyond(centre, LARGE, monster.getLocation()) <= 0.5)), "even from far out they should come back");
     }
 
     private void titheCross() throws Exception {

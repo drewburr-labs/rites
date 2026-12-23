@@ -85,7 +85,7 @@ The larger the diamond, the more hearts and the worse the monsters. The number o
 4. Step back. Three seconds after the last cut, monsters rise around that cauldron. Kill them all, and the next cauldron glows.
 5. After the fourth wave, ring the bell.
 
-Nothing heals you during the rite. The monsters drop nothing, harm no blocks, and ignore everyone outside. They hit as hard as on normal difficulty, whatever yours is, unless you change `monster-damage`.
+Nothing heals you during the rite. The monsters can't leave the diamond, drop nothing, harm no blocks, and ignore everyone outside. They hit as hard as on normal difficulty, whatever yours is, unless you change `monster-damage`.
 
 You don't die in the rite. You fall, and someone can raise you by right-clicking you, which costs them a heart. If one person is still standing at the end, everyone gets their hearts. Losing your connection counts as falling. When you are raised, and when the rite ends, withering and burning stop and nothing can hurt you for two seconds.
 

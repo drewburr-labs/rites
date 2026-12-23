@@ -43,6 +43,7 @@ import org.bukkit.entity.Zombie;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
@@ -406,13 +407,37 @@ public final class TitheSession {
         if (beyond <= 0 || beyond > LEAVE_DISTANCE) {
             return;
         }
-        Location middle = centre.getLocation().add(0.5, 0, 0.5);
-        double across = Math.abs(place.getX() - middle.getX()) + Math.abs(place.getZ() - middle.getZ());
-        double share = across == 0 ? 0 : Math.min(1, (size.radius() - 0.5) / across);
-        place.setX(middle.getX() + (place.getX() - middle.getX()) * share);
-        place.setZ(middle.getZ() + (place.getZ() - middle.getZ()) * share);
+        pullIn(place, size.radius() - 0.5);
         place.setY(centre.getY());
         player.teleport(place);
+    }
+
+    /** Moves a place towards the centre until it is no further than this from it, counted along the floor. */
+    private void pullIn(Location place, double reach) {
+        Location middle = centre.getLocation().add(0.5, 0, 0.5);
+        double across = Math.abs(place.getX() - middle.getX()) + Math.abs(place.getZ() - middle.getZ());
+        double share = across == 0 ? 0 : Math.min(1, reach / across);
+        place.setX(middle.getX() + (place.getX() - middle.getX()) * share);
+        place.setZ(middle.getZ() + (place.getZ() - middle.getZ()) * share);
+    }
+
+    /** The edge is a wall to the monsters. Nobody in the rite could follow them out, and skeletons like to back away. */
+    private void confine() {
+        for (Mob monster : monsters) {
+            Location place = monster.getLocation();
+            if (DiamondAltar.beyond(centre, size.radius(), place) <= 0) {
+                continue;
+            }
+            pullIn(place, size.radius() + 0.4);
+            boolean fits = place.getBlock().isPassable() && place.getBlock().getRelative(0, 1, 0).isPassable();
+            // Still outside means too high or too low.
+            if (!fits || DiamondAltar.beyond(centre, size.radius(), place) > 0) {
+                place = spawnPlace();
+            }
+            Vector speed = monster.getVelocity();
+            monster.teleport(place);
+            monster.setVelocity(new Vector(0, Math.min(0, speed.getY()), 0));
+        }
     }
 
     void raise(Giver helper, Giver fallen) {
@@ -475,6 +500,7 @@ public final class TitheSession {
         actTicks += PERIOD;
         monsters.removeIf(monster -> !monster.isValid());
         missiles.removeIf(missile -> !missile.isValid());
+        confine();
         String broken = findBreak();
         if (broken != null) {
             fail(broken, null);
@@ -621,9 +647,6 @@ public final class TitheSession {
             temper(monster);
             // The last few glow, so nobody has to go looking for them.
             monster.setGlowing(monsters.size() <= 2);
-            if (DiamondAltar.beyond(centre, size.radius(), monster.getLocation()) > LEAVE_DISTANCE) {
-                monster.teleport(spawnPlace());
-            }
             if (!(monster.getTarget() instanceof Player target) || giver(target) == null || !giver(target).isStanding()) {
                 monster.setTarget(closest(monster.getLocation()));
             }
