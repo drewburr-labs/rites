@@ -675,7 +675,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(displays() == 5, "can't end without the nitwit");
         sync(() -> new PlayerInteractEntityEvent(ann.bukkit, fool, EquipmentSlot.HAND).callEvent());
         check(!sync(fool::isAware), "the nitwit should be fetched");
-        pause(120);
+        // However far it wandered, it has to walk back.
+        await(400, () -> fool.getLocation().distance(centre.getLocation().add(0.5, 0, 0.5)) < 2);
         bell(ann);
         pause(80);
         check(level(gear().getFirst()) == 1, "should succeed");
@@ -717,6 +718,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         pause(10);
+        awaitDark();
     }
 
     private void light(FakePlayer player, int point) throws Exception {
@@ -749,6 +751,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             click(player, pedestal(i));
             pause(2);
         }
+        awaitDark();
     }
 
     private int flames() throws Exception {
@@ -796,7 +799,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             ann.bukkit.setSneaking(true);
             return null;
         });
-        pause(340);
+        pause(370);
         sync(() -> {
             ann.bukkit.setSneaking(false);
             return null;
@@ -851,6 +854,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         pause(20);
+        awaitDark();
         bell(ann);
         hand(ann, new ItemStack(LIGHTS[0], 64));
         click(ann, pedestal(0));
@@ -964,6 +968,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             click(givers.get(i), pedestal(i));
             pause(2);
         }
+        awaitDark();
         stand(ann, 0, -1.6);
         stand(ben, 1.6, 0);
         stand(cat, -1.6, 0);
@@ -971,7 +976,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             players.forEach(player -> player.bukkit.setSneaking(true));
             return null;
         });
-        pause(340);
+        pause(370);
         bell(ann);
         pause(80);
         check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
@@ -1033,7 +1038,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void beforeRestart() throws Exception {
         lay(ann, Material.NETHERITE_CHESTPLATE);
-        check(gear().size() == 1, "boots should be laid");
+        check(gear().size() == 1, "the chestplate should be laid");
     }
 
     private void afterRestart() throws Exception {
@@ -1341,6 +1346,20 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 throw error;
             }
             throw e;
+        }
+    }
+
+    /** Waits until something is true, for at most this many ticks. */
+    private void await(int ticks, Callable<Boolean> condition) throws Exception {
+        for (int waited = 0; waited < ticks && !sync(condition); waited += 2) {
+            pause(2);
+        }
+    }
+
+    /** The server works out light on another thread, in real time, so a fast clock can outrun it. */
+    private void awaitDark() throws Exception {
+        for (int waited = 0; waited < 2000 && !sync(() -> Condition.isDark(centre, 12)); waited += 10) {
+            Thread.sleep(10);
         }
     }
 
