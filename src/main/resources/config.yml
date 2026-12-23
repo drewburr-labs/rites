@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 2
+config-version: 3
 
 magnet:
   # Reach in blocks for levels I, II and III.
@@ -27,7 +27,7 @@ rites:
         - waxed_exposed_chiseled_copper
         - waxed_weathered_chiseled_copper
         - waxed_oxidized_chiseled_copper
-      # The block under each pedestal, level with the floor.
+      # The block the round floor is made of, level with the ground. Pedestals stand on it.
       base: iron_block
       # Blocks from the centre to each pedestal.
       radius: 4
@@ -101,7 +101,7 @@ rites:
 
     # Things of light and sight, given up with each flame.
     offerings:
-      north: { item: golden_carrot, amount: 16, villagers: [farmer] }
+      north: { item: golden_apple, amount: 16, villagers: [farmer] }
       east: { item: glow_ink_sac, amount: 16, villagers: [fisherman] }
       south: { item: ender_eye, amount: 8, villagers: [cleric] }
       west: { item: glowstone, amount: 16, villagers: [cleric, librarian] }

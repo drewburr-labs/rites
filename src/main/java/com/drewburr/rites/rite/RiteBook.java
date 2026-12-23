@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -42,7 +43,10 @@ public final class RiteBook {
                 + " empty blocks between each and the heart."));
         pages.add(page("The pedestals", "On top, level with the heart: " + name(altar.pedestals().iterator().next())
                 + (altar.pedestals().size() > 1 ? " or a variant of it" : "")
-                + ".\n\nDirectly beneath, level with the floor: " + name(altar.base()) + "."));
+                + ".\n\nThey stand on the floor."));
+        pages.add(page("The floor", "A circle of " + AltarShape.floor(altar.radius()).size() + " " + name(altar.base())
+                + ", level with the ground.\n\nRows, north to south: " + rows(altar.radius())
+                + ".\n\nUnder the heart, anything will do."));
         if (!rite.beginConditions().isEmpty()) {
             pages.add(page("Before you begin", "Needed at the first bell:\n\n" + list(rite.beginConditions())));
         }
@@ -61,6 +65,14 @@ public final class RiteBook {
         pages.add(page("Helpers", "You can do this alone.\n\nWhoever stands by a pedestal at the first bell must act there,"
                 + " stay, and step in at the end."));
         return pages;
+    }
+
+    private static String rows(int radius) {
+        List<AltarShape.Tile> floor = AltarShape.floor(radius);
+        return IntStream.rangeClosed(-radius, radius)
+                // The heart has no tile of its own, but its row is as long as if it had.
+                .mapToObj(z -> String.valueOf(floor.stream().filter(tile -> tile.z() == z).count() + (z == 0 ? 1 : 0)))
+                .collect(Collectors.joining(", "));
     }
 
     private static Component page(String title, String body) {

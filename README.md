@@ -15,8 +15,11 @@ Grants **Magnet**, which draws dropped items to you. It fits chestplates and has
 ### The altar
 
 - A lodestone, with a bell within two blocks of it
-- Four pedestals, each four blocks from the lodestone to the north, east, south and west: chiseled copper level with the lodestone, on top of an iron block level with the floor
+- Four pedestals, each four blocks from the lodestone to the north, east, south and west: chiseled copper, level with the lodestone
+- A round floor of 68 iron blocks, level with the ground, reaching from pedestal to pedestal
 - Open sky above
+
+The rows of the floor, from north to south, are 5, 7, 9, 9, 9, 9, 9, 7 and 5 blocks long. The block under the lodestone can be anything.
 
 ### The rite
 
@@ -38,13 +41,14 @@ Grants **Night Sight**, permanent night vision while worn. It fits helmets and h
 ### The altar
 
 - Tinted glass, with a bell within two blocks of it
-- Four pedestals, placed as in The Calling: a single unlit candle of any color level with the glass, on top of polished blackstone level with the floor
+- Four pedestals, placed as in The Calling: unlit candles of any color, level with the glass
+- A round floor of 68 polished blackstone, level with the ground
 - Open sky above, and no light from any block within 12 blocks
 
 ### The rite
 
 1. On the night of a new moon, lay a helmet on the glass and ring the bell.
-2. Give the offerings in order: 16 golden carrots to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
+2. Give the offerings in order: 16 golden apples to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
 3. Light the candles in the same order, with flint and steel or a fire charge.
 4. Keep watch. Each candle in turn burns for 40 seconds, then chimes and turns blue. Only then, put it out with a click.
 5. In the dark, sneak beside the altar and look down at the glass for 15 seconds. Light nearby or anyone standing up starts this again. Once your head has been lowered for a second, looking up, straight ahead or away from the glass breaks the rite.

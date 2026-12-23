@@ -1,12 +1,36 @@
 package com.drewburr.rites.rite;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 
-/** A centre block ringed by four pedestals, with a bell in reach of the centre. */
+/** A centre block ringed by four pedestals on a round floor, with a bell in reach of the centre. */
 public record AltarShape(Material centre, Set<Material> pedestals, Material base, int radius) {
     public static final int BELL_REACH = 2;
+
+    /** One block of the floor, counted from the centre. */
+    public record Tile(int x, int z) {}
+
+    /**
+     * The blocks that make up the floor, nearest first. At radius 4 its rows are 5, 7, 9, 9, 9, 9, 9, 7 and 5 long.
+     * What lies under the centre doesn't matter, as nobody could see it.
+     */
+    public static List<Tile> floor(int radius) {
+        List<Tile> tiles = new ArrayList<>();
+        for (int z = -radius; z <= radius; z++) {
+            for (int x = -radius; x <= radius; x++) {
+                int distance = x * x + z * z;
+                if (distance > 0 && distance <= radius * radius + radius) {
+                    tiles.add(new Tile(x, z));
+                }
+            }
+        }
+        tiles.sort(Comparator.comparingInt(tile -> tile.x * tile.x + tile.z * tile.z));
+        return tiles;
+    }
 
     public boolean isComplete(Block centreBlock) {
         return findProblem(centreBlock) == null;
@@ -26,7 +50,25 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
                 return "The " + point.label() + " pedestal does not stand on " + base.getKey().getKey().replace('_', ' ') + ".";
             }
         }
+        List<Tile> missing = floor(radius).stream()
+                .filter(tile -> centreBlock.getRelative(tile.x, -1, tile.z).getType() != base).toList();
+        if (!missing.isEmpty()) {
+            return "The floor needs " + missing.size() + " more " + base.getKey().getKey().replace('_', ' ') + ": "
+                    + describe(missing.getFirst()) + " of the centre.";
+        }
         return hasBell(centreBlock) ? null : "There is no bell within " + BELL_REACH + " blocks of the centre.";
+    }
+
+    /** "2 north, 1 east" */
+    private static String describe(Tile tile) {
+        List<String> parts = new ArrayList<>();
+        if (tile.z != 0) {
+            parts.add(Math.abs(tile.z) + (tile.z < 0 ? " north" : " south"));
+        }
+        if (tile.x != 0) {
+            parts.add(Math.abs(tile.x) + (tile.x < 0 ? " west" : " east"));
+        }
+        return String.join(", ", parts);
     }
 
     /** Whether someone has clearly started building this altar. */

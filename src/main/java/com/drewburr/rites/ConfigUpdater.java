@@ -7,6 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
+    private static final int LATEST = 3;
 
     private ConfigUpdater() {}
 
@@ -15,9 +16,23 @@ final class ConfigUpdater {
         // Without the second argument this would find the version in the plugin's own defaults.
         int version = config.contains(VERSION, true) ? config.getInt(VERSION) : 1;
         Configuration defaults = config.getDefaults();
-        if (version >= 2 || defaults == null) {
+        if (version >= LATEST || defaults == null) {
             return false;
         }
+        if (version < 2) {
+            addVigil(config, defaults);
+        }
+        // Carrots turned out to be too easy to come by. Anything the owner chose instead is left alone.
+        String north = "rites.vigil.offerings.north.item";
+        if (config.contains(north, true) && "golden_carrot".equals(config.getString(north))) {
+            config.set(north, "golden_apple");
+        }
+        config.set(VERSION, LATEST);
+        config.setComments(VERSION, defaults.getComments(VERSION));
+        return true;
+    }
+
+    private static void addVigil(FileConfiguration config, Configuration defaults) {
         if (!config.contains("rites.vigil", true)) {
             copy(defaults, config, "rites.vigil");
         }
@@ -26,9 +41,6 @@ final class ConfigUpdater {
         if (rites != null) {
             rites.getKeys(false).forEach(id -> config.set("rites." + id + ".capacity", null));
         }
-        config.set(VERSION, 2);
-        config.setComments(VERSION, defaults.getComments(VERSION));
-        return true;
     }
 
     private static void copy(Configuration from, FileConfiguration to, String path) {

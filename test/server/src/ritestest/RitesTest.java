@@ -39,6 +39,7 @@ import org.bukkit.entity.Witch;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.weather.LightningStrikeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -105,6 +106,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("a click never leaves the client guessing about armor", this::noGhostArmor);
                 fresh("a chestplate goes from I to II while another is worn", this::twoChestplates);
                 fresh("the altar names what is wrong", this::altarProblems);
+                fresh("breaking the floor breaks the rite", this::brokenFloor);
                 fresh("commands list the rites", this::commands);
                 fresh("the book explains the rite", this::book);
                 fresh("solo rite", this::solo);
@@ -128,6 +130,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("nitwit wanders and is fetched", this::nitwit);
                 fresh("vigil: solo", this::vigilSolo);
                 fresh("vigil: only on a dark new moon night", this::vigilConditions);
+                fresh("vigil: offering apples is not eating them", this::vigilApples);
                 fresh("vigil: putting a flame out early breaks it", this::vigilEarly);
                 fresh("vigil: lighting out of order breaks it", this::vigilWrongFlame);
                 fresh("vigil: a flame left too long breaks it", this::vigilLate);
@@ -314,6 +317,22 @@ public final class RitesTest extends JavaPlugin implements Listener {
         }
     }
 
+    private void floor(Material material) {
+        AltarShape.floor(4).forEach(tile -> centre.getRelative(tile.x(), -1, tile.z()).setType(material));
+        centre.getRelative(0, -1, 0).setType(Material.DIRT);
+    }
+
+    private void brokenFloor() throws Exception {
+        lay(ann, Material.DIAMOND_CHESTPLATE);
+        bell(ann);
+        gift(ann, 0, 16);
+        sync(() -> {
+            centre.getRelative(-2, -1, 3).setType(Material.AIR);
+            return null;
+        });
+        broken(1);
+    }
+
     private void altarProblems() throws Exception {
         AltarShape shape = rite().altar();
         sync(() -> {
@@ -324,6 +343,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
             check(shape.findProblem(centre).contains("north pedestal is missing"), shape.findProblem(centre));
             pedestal(0).setType(Material.CHISELED_COPPER);
             pedestal(1).getRelative(0, -1, 0).setType(Material.IRON_BLOCK);
+            centre.getRelative(2, -1, -4).setType(Material.GOLD_BLOCK);
+            check(shape.findProblem(centre).equals("The floor needs 1 more iron block: 4 north, 2 east of the centre."), shape.findProblem(centre));
+            centre.getRelative(-1, -1, 0).setType(Material.SAND);
+            check(shape.findProblem(centre).equals("The floor needs 2 more iron block: 1 west of the centre."), shape.findProblem(centre));
+            floor(Material.IRON_BLOCK);
+            centre.getRelative(3, -1, 4).setType(Material.SAND);
+            check(shape.findProblem(centre) == null, "outside the circle doesn't matter: " + shape.findProblem(centre));
             centre.getRelative(1, 0, 1).setType(Material.AIR);
             check(shape.findProblem(centre).contains("no bell"), shape.findProblem(centre));
             return null;
@@ -353,9 +379,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         check(book.getType() == Material.WRITTEN_BOOK, "should hold a book, got " + book);
-        checkBook(book, List.of("Magnet", "Lodestone", "Chiseled Copper", "Iron Block", "thunderstorm", "North: 16 Iron Block",
+        checkBook(book, List.of("Magnet", "Lodestone", "Chiseled Copper", "68 Iron Block", "5, 7, 9, 9, 9, 9, 9, 7, 5", "thunderstorm", "North: 16 Iron Block",
                 "West: 16 Redstone Block", "3 laps", "ring the Bell"));
-        checkBook(vigil, List.of("Night Sight", "Tinted Glass", "Polished Blackstone", "new moon", "no light", "Flint and Steel",
+        checkBook(vigil, List.of("Night Sight", "Tinted Glass", "68 Polished Blackstone", "North: 16 Golden Apple", "new moon", "no light", "Flint and Steel",
                 "40 seconds", "sneaks", "looks down", "ring the Bell"));
     }
 
@@ -710,15 +736,15 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     // The vigil
 
-    private static final Material[] LIGHTS = {Material.GOLDEN_CARROT, Material.GLOW_INK_SAC, Material.ENDER_EYE, Material.GLOWSTONE};
+    private static final Material[] LIGHTS = {Material.GOLDEN_APPLE, Material.GLOW_INK_SAC, Material.ENDER_EYE, Material.GLOWSTONE};
 
     private void darkAltar() throws Exception {
         sync(() -> {
             centre.setType(Material.TINTED_GLASS);
             for (int i = 0; i < 4; i++) {
                 pedestal(i).setType(Material.CANDLE);
-                pedestal(i).getRelative(0, -1, 0).setType(Material.POLISHED_BLACKSTONE);
             }
+            floor(Material.POLISHED_BLACKSTONE);
             world.setFullTime(4 * 24000 + 14000);
             return null;
         });
@@ -865,6 +891,24 @@ public final class RitesTest extends JavaPlugin implements Listener {
         click(ann, pedestal(0));
         pause(2);
         check(displays() == 2, "the rite should begin once it is dark");
+    }
+
+    private void vigilApples() throws Exception {
+        darkAltar();
+        lay(ann, Material.DIAMOND_HELMET);
+        pause(10);
+        bell(ann);
+        hand(ann, new ItemStack(Material.GOLDEN_APPLE, 64));
+        // Long enough to eat one, had the button been held on anything else.
+        for (int i = 0; i < 12; i++) {
+            sync(() -> {
+                ann.clickLikeAClient(pedestal(0));
+                check(!ann.bukkit.isHandRaised(), "she should not start eating");
+                return null;
+            });
+            pause(4);
+        }
+        check(held(ann).getAmount() == 48 && displays() == 2, "16 apples should be given and none eaten, left: " + held(ann).getAmount());
     }
 
     private void vigilEarly() throws Exception {
@@ -1157,8 +1201,16 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 2") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 3") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 5, "the vigil should be whole");
+            for (String item : List.of("golden_carrot", "diamond")) {
+                rites.getConfig().set("config-version", 2);
+                rites.getConfig().set("rites.vigil.offerings.north.item", item);
+                rites.saveConfig();
+                rites.reload();
+                Material expected = item.equals("diamond") ? Material.DIAMOND : Material.GOLDEN_APPLE;
+                check(rites.rites().get("vigil").offerings().get(Point.NORTH).item() == expected, item + " should become " + expected);
+            }
             rites.getConfig().set("rites.vigil", null);
             rites.saveConfig();
             rites.reload();
@@ -1390,8 +1442,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
             centre.getRelative(1, 0, 1).setType(Material.BELL);
             for (int i = 0; i < 4; i++) {
                 pedestal(i).setType(Material.CHISELED_COPPER);
-                pedestal(i).getRelative(0, -1, 0).setType(Material.IRON_BLOCK);
             }
+            floor(Material.IRON_BLOCK);
             ann.clearReceived();
             ann.bukkit.getInventory().clear();
             ann.bukkit.setHealth(20);
@@ -1455,10 +1507,16 @@ public final class RitesTest extends JavaPlugin implements Listener {
         return String.join(" ", found);
     }
 
+    /** The rites need a storm, but a stray bolt hurts people and lights fires that no scenario expects. */
     @EventHandler
     public void onStrike(LightningStrikeEvent event) {
-        if (event.getCause() == LightningStrikeEvent.Cause.WEATHER) {
-            getSLF4JLogger().info("Natural lightning at {}", event.getLightning().getLocation().toVector().subtract(centre.getLocation().toVector()));
+        event.setCancelled(event.getCause() == LightningStrikeEvent.Cause.WEATHER);
+    }
+
+    @EventHandler
+    public void onDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player) {
+            getSLF4JLogger().info("{} takes {} damage from {}", event.getEntity().getName(), event.getFinalDamage(), event.getCause());
         }
     }
 
