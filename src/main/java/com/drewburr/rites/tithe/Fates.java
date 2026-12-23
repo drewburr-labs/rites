@@ -101,6 +101,18 @@ public final class Fates implements Listener {
         save();
     }
 
+    /** Sets how many more hearts than usual someone has, whatever they have earned. */
+    public void setHearts(Player player, int hearts) {
+        fates.computeIfAbsent(player.getUniqueId(), key -> new Fate()).hearts = hearts;
+        grow(player, hearts);
+        AttributeInstance health = player.getAttribute(Attribute.MAX_HEALTH);
+        if (health != null && !player.isDead() && player.getHealth() > health.getValue()) {
+            player.setHealth(health.getValue());
+        }
+        tell(player, hearts == 0 ? "Your heart is as it was when you were born." : describe(hearts));
+        save();
+    }
+
     /** Gives back the hearts someone lost. Returns whether they had lost any. */
     public boolean forgive(Player player) {
         Fate fate = fates.get(player.getUniqueId());

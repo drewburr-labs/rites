@@ -2,6 +2,7 @@ package com.drewburr.rites;
 
 import com.drewburr.rites.rite.Guide;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -16,6 +17,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 final class RitesCommand {
+    private static final int MOST_HEARTS = 100;
+
     private RitesCommand() {}
 
     static void register(RitesPlugin plugin) {
@@ -24,6 +27,7 @@ final class RitesCommand {
                         .requires(source -> source.getSender().hasPermission("rites.about")
                                 || source.getSender().hasPermission("rites.book")
                                 || source.getSender().hasPermission("rites.reload")
+                                || source.getSender().hasPermission("rites.hearts")
                                 || source.getSender().hasPermission("rites.forgive"))
                         .executes(context -> list(plugin, context.getSource().getSender()))
                         .then(Commands.literal("reload")
@@ -48,6 +52,14 @@ final class RitesCommand {
                                         .executes(context -> forgive(plugin, context.getSource().getSender(),
                                                 context.getArgument("players", PlayerSelectorArgumentResolver.class)
                                                         .resolve(context.getSource())))))
+                        .then(Commands.literal("hearts")
+                                .requires(source -> source.getSender().hasPermission("rites.hearts"))
+                                .then(Commands.argument("players", ArgumentTypes.players())
+                                        .then(Commands.argument("extra", IntegerArgumentType.integer(0, MOST_HEARTS))
+                                                .executes(context -> setHearts(plugin, context.getSource().getSender(),
+                                                        context.getArgument("players", PlayerSelectorArgumentResolver.class)
+                                                                .resolve(context.getSource()),
+                                                        IntegerArgumentType.getInteger(context, "extra"))))))
                         .then(Commands.literal("about")
                                 .requires(source -> source.getSender().hasPermission("rites.about"))
                                 .executes(context -> list(plugin, context.getSource().getSender()))
@@ -90,6 +102,15 @@ final class RitesCommand {
                                                 plugin.guides().get(StringArgumentType.getString(context, "rite"))))))
                         .build(),
                 "Rites administration"));
+    }
+
+    private static int setHearts(RitesPlugin plugin, CommandSender sender, List<Player> players, int extra) {
+        for (Player player : players) {
+            plugin.fates().setHearts(player, extra);
+            sender.sendMessage(Component.text(player.getName() + " now has " + extra + " extra heart" + (extra == 1 ? "" : "s") + ".",
+                    NamedTextColor.GREEN));
+        }
+        return players.size();
     }
 
     private static int forgive(RitesPlugin plugin, CommandSender sender, List<Player> players) {

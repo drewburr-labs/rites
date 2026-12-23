@@ -139,6 +139,7 @@ Conditions can be required at the opening bell (`begin`) or for the whole rite (
 | `/rites about <rite>`: full instructions for a rite | `rites.about` | op |
 | `/rites book [rite]`: get a book that explains a rite step by step | `rites.book` | op |
 | `/rites forgive [players]`: give back hearts lost to a broken Tithe | `rites.forgive` | op |
+| `/rites hearts <players> <extra>`: set how many extra hearts someone has, 0 to reset them | `rites.hearts` | op |
 | `/rites reload`: reload the configuration | `rites.reload` | op |
 
 ## Building

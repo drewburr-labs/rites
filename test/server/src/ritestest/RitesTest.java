@@ -192,6 +192,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 }));
                 fresh("tithe: an outsider raising someone breaks it", this::titheOutsiderRaises);
                 fresh("tithe: hearts stay through death and leaving", this::titheHearts);
+                fresh("tithe: hearts can be set by command", this::titheSetHearts);
                 fresh("tithe: a harder one includes the easier, and helping takes nothing away", this::titheSkip);
                 fresh("tithe: helping someone through an outgrown one", this::titheHelp);
                 fresh("tithe: dying does not end the loss", this::titheDeath);
@@ -2200,6 +2201,39 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(hearts(ben) == 0, "Ben should gain nothing from a broken rite");
         sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites forgive Ann"));
         about(most(ann), 22, "all her hearts should be back");
+    }
+
+    private void titheSetHearts() throws Exception {
+        FakePlayer ben = join("Ben");
+        sync(() -> {
+            try {
+                Bukkit.dispatchCommand(ann.bukkit, "rites hearts Ann 10");
+            } catch (org.bukkit.command.CommandException e) {
+                // Refused, one way or another. What matters is below.
+            }
+            return null;
+        });
+        check(hearts(ann) == 0, "players can't give themselves hearts");
+        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts Ann 10"));
+        about(most(ann), 40, "Ann's most health");
+        about(most(ben), 20, "Ben's most health");
+        told(ann, "Your heart has grown. You now have 10 hearts more than you were born with.");
+        health(ann, 40);
+        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts @a 3"));
+        about(most(ann), 26, "Ann's most health after");
+        about(health(ann), 26, "Ann's health after");
+        about(most(ben), 26, "Ben's most health after");
+        annComesBack();
+        about(most(ann), 26, "it should last");
+        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts @a 0"));
+        pause(25);
+        check(hearts(ann) == 0 && hearts(ben) == 0, "both should be reset");
+        about(most(ann), 20, "Ann's most health at the end");
+        annComesBack();
+        about(most(ann), 20, "the reset should last");
+        // Earning them works again afterwards.
+        stand(ben, 0, 30);
+        finishTithe();
     }
 
     private void titheSkip() throws Exception {
