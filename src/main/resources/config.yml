@@ -1,0 +1,68 @@
+# Run /rites reload after editing. Any rite in progress ends and its offerings drop.
+
+magnet:
+  # Reach in blocks for levels I, II and III.
+  range: [4, 7, 10]
+  # How fast items fly to you, in blocks per tick.
+  speed: 0.45
+
+rites:
+  calling:
+    name: The Calling
+    # Each performance raises this enchantment by one level, up to its maximum.
+    enchantment: rites:magnet
+
+    altar:
+      centre: lodestone
+      # The top block of each pedestal, level with the centre. Any one of these will do.
+      pedestals:
+        - chiseled_copper
+        - exposed_chiseled_copper
+        - weathered_chiseled_copper
+        - oxidized_chiseled_copper
+        - waxed_chiseled_copper
+        - waxed_exposed_chiseled_copper
+        - waxed_weathered_chiseled_copper
+        - waxed_oxidized_chiseled_copper
+      # The block under each pedestal, level with the floor.
+      base: iron_block
+      # Blocks from the centre to each pedestal.
+      radius: 4
+
+    # Conditions, usable by any rite:
+    #   thunderstorm   open-sky   night   day
+    #   moon:new_moon                      one or more phases, separated by |
+    #   biome:minecraft:desert             one or more biomes or #tags, separated by |
+    #   darkness:12                        no light from blocks within this many blocks
+    # "begin" is checked at the opening bell only. "throughout" must hold until the end.
+    conditions:
+      begin: []
+      throughout: [thunderstorm, open-sky]
+
+    # Given in this order: north, east, south, west.
+    # "villagers" lists the professions that may bear the offering. Nitwits may bear any.
+    offerings:
+      north: { item: iron_block, amount: 16, villagers: [toolsmith, weaponsmith, armorer] }
+      east: { item: copper_block, amount: 16, villagers: [mason, armorer, toolsmith] }
+      south: { item: gold_block, amount: 8, villagers: [cleric] }
+      west: { item: redstone_block, amount: 16, villagers: [cleric, librarian] }
+
+    # Alone, a caller can enhance one item. Every two helpers allow one more.
+    capacity:
+      helpers-per-extra-item: 2
+      max-items: 3
+      # Each extra item adds this fraction of the offerings.
+      extra-item-cost: 0.5
+
+    # The acts between the opening bell and the answer, in order.
+    # "seconds" is the time allowed. For "offer" it applies to each offering.
+    steps:
+      - { act: offer, seconds: 30 }
+      - { act: walk, laps: 3, seconds: 60 }
+      - { act: gather, seconds: 30 }
+
+    # What happens when a rite is broken. The offerings always burn, and the gear survives.
+    failure:
+      destroys-pedestal: true
+      # Chance that a nitwit wanders off after each act.
+      nitwit-wander-chance: 0.2

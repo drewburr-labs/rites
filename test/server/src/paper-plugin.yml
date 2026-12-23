@@ -1,0 +1,10 @@
+name: RitesTest
+version: '1'
+main: ritestest.RitesTest
+api-version: '26.3'
+dependencies:
+  server:
+    Rites:
+      load: BEFORE
+      required: true
+      join-classpath: true

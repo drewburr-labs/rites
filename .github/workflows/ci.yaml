@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["*.*.*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        paper: [26.3.build.277-stable, 26.4.1.build.83-alpha]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: gradle
+      - run: ./gradlew build -PpaperApi=${{ matrix.paper }}
+      # The released jar is always the one built against the oldest supported version.
+      - if: startsWith(matrix.paper, '26.3.')
+        uses: actions/upload-artifact@v7
+        with:
+          name: rites
+          path: build/libs/*.jar
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: rites
+          path: staging
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/^version=//p' gradle.properties)"
+          if [[ "$GITHUB_REF_NAME" != "$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in gradle.properties"
+            exit 1
+          fi
+          gh release create "$version" staging/*.jar --title "$version" --generate-notes

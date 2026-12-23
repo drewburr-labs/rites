@@ -1,0 +1,15 @@
+name: Rites
+version: '${version}'
+main: com.drewburr.rites.RitesPlugin
+bootstrapper: com.drewburr.rites.RitesBootstrap
+api-version: '26.3'
+authors: [drewburr]
+description: Enchantments earned by performing rituals, not by following recipes
+website: https://github.com/drewburr-labs/rites
+permissions:
+  rites.about:
+    description: Read the full instructions for a rite with /rites about
+    default: op
+  rites.reload:
+    description: Reload the configuration with /rites reload
+    default: op
