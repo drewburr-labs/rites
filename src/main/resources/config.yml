@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 9
+config-version: 10
 
 # How much there is to see of a rite: "full", "low" for fewer runes and no lights in the sky, or "off".
 # It changes nothing about how a rite goes.
@@ -140,7 +140,9 @@ tithe:
 
   # Laid on the cauldrons first, and taken when the rite begins. The amounts are for each size below, smallest first.
   offerings:
-    north: { item: totem_of_undying, amounts: [1, 1, 1, 1] }
+    # Lies on the centre until the end. Without this line nothing has to.
+    centre: { item: totem_of_undying, amounts: [1, 1, 1, 1] }
+    north: { item: heart_of_the_sea, amounts: [1, 1, 1, 1] }
     east: { item: ghast_tear, amounts: [4, 6, 8, 10] }
     south: { item: wither_skeleton_skull, amounts: [1, 2, 3, 4] }
     west: { item: echo_shard, amounts: [1, 2, 3, 4] }

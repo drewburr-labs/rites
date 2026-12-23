@@ -44,17 +44,9 @@ public final class TitheLoader {
         Map<Point, Tithe.Offering> offerings = new EnumMap<>(Point.class);
         Set<Material> seen = new HashSet<>();
         for (Point point : Point.values()) {
-            String path = "offerings." + point.label();
-            Material item = Material.matchMaterial(config.getString(path + ".item", ""));
-            List<Integer> amounts = config.getIntegerList(path + ".amounts");
-            if (item == null || !item.isItem() || item.isAir() || !seen.add(item)) {
-                throw new IllegalArgumentException("each offering must be a different item, look at " + path);
-            }
-            if (amounts.size() != sizes.size() || amounts.stream().anyMatch(amount -> amount < 1 || amount > item.getMaxStackSize())) {
-                throw new IllegalArgumentException(path + ".amounts needs one amount for each size, and each must fit in one stack");
-            }
-            offerings.put(point, new Tithe.Offering(item, amounts));
+            offerings.put(point, offering(config, "offerings." + point.label(), sizes.size(), seen));
         }
+        Tithe.Offering life = config.isConfigurationSection("offerings.centre") ? offering(config, "offerings.centre", sizes.size(), seen) : null;
         double cut = config.getDouble("cut.maximum", 1.5) * 2;
         double least = config.getDouble("cut.least", 0.5) * 2;
         double loss = config.getDouble("heart-loss", 0.5);
@@ -64,11 +56,23 @@ public final class TitheLoader {
         return new Tithe(config.getString("name", "The Tithe"),
                 new DiamondAltar(block(config.getString("altar.centre", "")), block(config.getString("altar.base", ""))),
                 config.getStringList("conditions").stream().map(Condition::parse).toList(),
-                offerings, List.copyOf(sizes), cut, least,
+                life, offerings, List.copyOf(sizes), cut, least,
                 Math.clamp(config.getDouble("monster-damage", 1), 0.1, 10),
                 new Tithe.Seconds(seconds(config, "cut", 60),
                         seconds(config, "wave", 180)),
                 loss);
+    }
+
+    private static Tithe.Offering offering(ConfigurationSection config, String path, int sizes, Set<Material> seen) {
+        Material item = Material.matchMaterial(config.getString(path + ".item", ""));
+        List<Integer> amounts = config.getIntegerList(path + ".amounts");
+        if (item == null || !item.isItem() || item.isAir() || !seen.add(item)) {
+            throw new IllegalArgumentException("each offering must be a different item, look at " + path);
+        }
+        if (amounts.size() != sizes || amounts.stream().anyMatch(amount -> amount < 1 || amount > item.getMaxStackSize())) {
+            throw new IllegalArgumentException(path + ".amounts needs one amount for each size, and each must fit in one stack");
+        }
+        return new Tithe.Offering(item, amounts);
     }
 
     private static Tithe.Size size(int index, Map<?, ?> config) {

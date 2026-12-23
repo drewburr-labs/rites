@@ -118,7 +118,7 @@ The larger the diamond, the more hearts and the worse the monsters. The number o
 
 ### The rite
 
-1. Put the offerings on the cauldrons: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 1 to 4 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
+1. Lay a totem of undying on the crying obsidian, and the offerings on the cauldrons: 1 heart of the sea to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 1 to 4 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
 2. At night, everyone steps inside without armor or shields, and one of you uses the book on the crying obsidian. If everything is right, that takes the offerings and the rite begins. If not, it says why and nothing is lost.
 3. One cauldron glows, starting in the north. Everyone right-clicks it with a sword or an axe. Each cut lowers your maximum by a heart and a half until the end, and always costs at least half a heart.
 4. Step back. Three seconds after the last cut, monsters rise around that cauldron. Kill them all, and the next cauldron glows.

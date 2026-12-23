@@ -73,7 +73,7 @@ public final class TitheManager implements Listener {
 
     private record Click(Block block, int tick) {}
 
-    /** Where a cauldron belongs. */
+    /** Where a cauldron belongs, or the centre itself if there is no point. */
     private record Place(Block centre, Tithe.Size size, Point point) {}
 
     private final JavaPlugin plugin;
@@ -93,7 +93,7 @@ public final class TitheManager implements Listener {
         this.plugin = plugin;
         this.fates = fates;
         this.relics = relics;
-        relics.keepGiftsWhere(block -> tithe != null && DiamondAltar.isCauldron(block));
+        relics.keepGiftsWhere(block -> tithe != null && (DiamondAltar.isCauldron(block) || block.getType() == tithe.altar().centre()));
         this.cutKey = new NamespacedKey(plugin, "tithe_cut");
         this.damageKey = new NamespacedKey(plugin, "tithe_damage");
         this.downKey = new NamespacedKey(plugin, "tithe_down");
@@ -118,6 +118,10 @@ public final class TitheManager implements Listener {
 
     NamespacedKey damageKey() {
         return damageKey;
+    }
+
+    Relics relics() {
+        return relics;
     }
 
     Stage stage() {
@@ -253,7 +257,7 @@ public final class TitheManager implements Listener {
             return;
         }
         // Nothing is lost until here, where everything needed to begin is known to be right.
-        TitheSession session = new TitheSession(this, tithe, size, centre, inside, takeGifts(centre, size));
+        TitheSession session = new TitheSession(this, tithe, size, centre, inside, takeGifts(centre, size), relics.giftOn(centre));
         sessions.put(centre, session);
         session.open();
     }
@@ -295,6 +299,10 @@ public final class TitheManager implements Listener {
 
     /** The altar this cauldron is part of, the largest if it could be several, or null. */
     private Place findPlace(Block cauldron) {
+        if (tithe != null && tithe.life() != null && cauldron.getType() == tithe.altar().centre()) {
+            Tithe.Size size = findSize(cauldron);
+            return size == null ? null : new Place(cauldron, size, null);
+        }
         if (tithe == null || !DiamondAltar.isCauldron(cauldron)) {
             return null;
         }
@@ -311,7 +319,8 @@ public final class TitheManager implements Listener {
     }
 
     private boolean isOffering(ItemStack item) {
-        return tithe.offerings().values().stream().anyMatch(offering -> offering.item() == item.getType());
+        return (tithe.life() != null && tithe.life().item() == item.getType())
+                || tithe.offerings().values().stream().anyMatch(offering -> offering.item() == item.getType());
     }
 
     /** Begins the tithe if the book is used on the centre of an altar. Returns whether the click was used. */
@@ -337,12 +346,13 @@ public final class TitheManager implements Listener {
         return true;
     }
 
-    /** Lays a gift on a cauldron at rest, or takes it back. Returns whether the click was used. */
+    /** Lays a gift on a cauldron or the centre at rest, or takes it back. Returns whether the click was used. */
     private boolean onRestingCauldron(Player player, Block cauldron, boolean mainHand) {
         Place place = findPlace(cauldron);
         if (place == null) {
             return false;
         }
+        String label = place.point() == null ? "middle" : place.point().label();
         ItemStack held = player.getInventory().getItemInMainHand();
         ItemDisplay gift = relics.giftOn(cauldron);
         // Laying a gift can empty the hand, so without this a held button would take it straight back.
@@ -358,7 +368,7 @@ public final class TitheManager implements Listener {
         }
         if (gift != null) {
             if (!held.isEmpty()) {
-                whisper(player, "The " + place.point().label() + " has its gift.");
+                whisper(player, "The " + label + " has its gift.");
                 return true;
             }
             relics.giveBack(gift, player);
@@ -367,7 +377,7 @@ public final class TitheManager implements Listener {
             // Just a cauldron, as far as this item is concerned.
             return false;
         } else {
-            Tithe.Offering wanted = tithe.offerings().get(place.point());
+            Tithe.Offering wanted = place.point() == null ? tithe.life() : tithe.offerings().get(place.point());
             int amount = wanted.amounts().get(place.size().index());
             String problem = tithe.altar().findProblem(place.centre(), place.size().radius());
             if (problem != null) {
@@ -379,7 +389,7 @@ public final class TitheManager implements Listener {
                 return true;
             }
             if (held.getAmount() < amount) {
-                whisper(player, "It is not enough. The " + place.point().label() + " wants " + amount + ".");
+                whisper(player, "It is not enough. The " + label + " wants " + amount + ".");
                 return true;
             }
             relics.layGift(cauldron, held.asQuantity(amount));
@@ -396,18 +406,24 @@ public final class TitheManager implements Listener {
     /** Says which gifts are missing. */
     private List<String> findMissingGifts(Block centre, Tithe.Size size) {
         List<String> missing = new ArrayList<>();
+        if (tithe.life() != null) {
+            check(centre, "The " + RiteBook.name(tithe.altar().centre()), "The middle", tithe.life(), size, missing);
+        }
         for (Point point : Point.values()) {
-            Tithe.Offering wanted = tithe.offerings().get(point);
-            int amount = wanted.amounts().get(size.index());
-            ItemDisplay gift = relics.giftOn(point.from(centre, size.radius()));
-            if (gift == null) {
-                missing.add("The " + point.label() + " Cauldron waits for " + amount + " " + RiteBook.name(wanted.item()) + ".");
-            } else if (gift.getItemStack().getType() != wanted.item() || gift.getItemStack().getAmount() != amount) {
-                // Laid before the settings changed, perhaps.
-                missing.add("The " + point.label() + " gift is wrong. Take it back.");
-            }
+            check(point.from(centre, size.radius()), "The " + point.label() + " Cauldron", "The " + point.label(), tithe.offerings().get(point), size, missing);
         }
         return missing;
+    }
+
+    private void check(Block block, String name, String label, Tithe.Offering wanted, Tithe.Size size, List<String> missing) {
+        int amount = wanted.amounts().get(size.index());
+        ItemDisplay gift = relics.giftOn(block);
+        if (gift == null) {
+            missing.add(name + " waits for " + amount + " " + RiteBook.name(wanted.item()) + ".");
+        } else if (gift.getItemStack().getType() != wanted.item() || gift.getItemStack().getAmount() != amount) {
+            // Laid before the settings changed, perhaps.
+            missing.add(label + " gift is wrong. Take it back.");
+        }
     }
 
     /** Takes the gifts off the altar for good. */

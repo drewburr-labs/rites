@@ -448,7 +448,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         checkBook(vigil, List.of("Night Sight", "Tinted Glass", "68 Polished Blackstone", "North: 16 Golden Apple", "new moon", "no light", "Flint and Steel",
                 "40 seconds", "sneaks", "looks down", "use this book on it"));
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(2)), List.of("more hearts", "Crying Obsidian", "Red Nether Bricks", "7: 112, 2, 1",
-                "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "Cauldron", "use this book on the Crying Obsidian"));
+                "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "1 Heart Of The Sea", "Use 1 Totem Of Undying on the Crying Obsidian", "Cauldron", "use this book on the Crying Obsidian"));
     }
 
     private void checkBook(ItemStack book, List<String> mentions) {
@@ -587,6 +587,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 "The east Cauldron waits for 6 Ghast Tear.", "Still needed: night.")) {
             told(ann, "- " + line);
         }
+        told(ann, "- The Crying Obsidian waits for 1 Totem Of Undying.");
         openTithe();
         bleed(ann, 0, SMALL);
         about(health(ann), 17, "it should begin once all is right");
@@ -1758,7 +1759,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 9") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 10") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 4, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
             check("full".equals(rites.getConfig().getString("effects")) && saved.contains("effects: full"), "should gain the effects");
@@ -1779,6 +1780,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 rites.getConfig().set(path, steps);
             }
             rites.getConfig().set("tithe.seconds.close", 60);
+            rites.getConfig().set("tithe.offerings.centre", null);
+            rites.getConfig().set("tithe.offerings.north.item", "totem_of_undying");
             rites.getConfig().set("config-version", 5);
             rites.getConfig().set("tithe.monster-damage", null);
             rites.getConfig().set("tithe.heart-loss", 0.3);
@@ -1804,6 +1807,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             check(rites.getConfig().getMapList("rites.calling.steps").stream().map(step -> step.get("act")).toList().equals(List.of("offer", "walk", "bow")), "the calling should end with a bow");
             check(rites.getConfig().getMapList("rites.vigil.steps").stream().map(step -> step.get("act")).toList().equals(List.of("offer", "kindle", "watch", "bow")), "so should the vigil");
             check(rites.rites().get("calling").steps().size() == 3 && !rites.getConfig().contains("tithe.seconds.close", true), "and nothing should wait for a bell");
+            check("totem_of_undying".equals(rites.getConfig().getString("tithe.offerings.centre.item")) && "heart_of_the_sea".equals(rites.getConfig().getString("tithe.offerings.north.item")), "the totem should move to the middle");
             rites.getConfig().set("rites.vigil", null);
             rites.saveConfig();
             rites.reload();
@@ -1917,9 +1921,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
             // One in the cauldron and one across the floor for each
             check(blood() == 2 * (i + 1), "blood should run after cut " + (i + 1) + ", got " + blood());
             calm();
+            check(displays() == 1 && sync(() -> world.getEntitiesByClass(ItemDisplay.class).iterator().next().getTransformation().getTranslation().y()) > 0, "the totem should hang in the air");
             slay(ann);
         }
-        check(hearts(ann) == 1, "Ann should gain a heart");
+        check(hearts(ann) == 1 && displays() == 0, "Ann should gain a heart, and the totem should be spent");
         pause(50);
         long flood = blood();
         // Every tile but the four cauldrons, next to what pours over them and what ran before.
@@ -1988,14 +1993,16 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             return null;
         });
-        check(sync(() -> world.getEntitiesByClass(org.bukkit.entity.Display.class).isEmpty()), "a reload should clear the stage");
+        check(sync(() -> world.getEntitiesByClass(org.bukkit.entity.Display.class).stream().allMatch(ItemDisplay.class::isInstance)), "a reload should clear the stage");
+        check(displays() == 1 && sync(() -> world.getEntitiesByClass(ItemDisplay.class).iterator().next().getTransformation().getTranslation().y()) < 0.01,
+                "only the totem should be left, back where it was laid");
     }
 
     // The tithe
 
     private static final int SMALL = 7;
     private static final int LARGE = 16;
-    private static final Material[] LIVES = {Material.TOTEM_OF_UNDYING, Material.GHAST_TEAR, Material.WITHER_SKELETON_SKULL, Material.ECHO_SHARD};
+    private static final Material[] LIVES = {Material.HEART_OF_THE_SEA, Material.GHAST_TEAR, Material.WITHER_SKELETON_SKULL, Material.ECHO_SHARD};
 
     private Block cauldron(int point, int radius) {
         return Point.values()[point].from(centre, radius);
@@ -2042,6 +2049,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
             check(sync(() -> giver.bukkit.getInventory().getItemInMainHand().getAmount()).equals(LIVES[i].getMaxStackSize() - amounts[0 + i]), LIVES[i] + " should cost " + amounts[i]);
             pause(2);
         }
+        hand(giver, new ItemStack(Material.TOTEM_OF_UNDYING));
+        click(giver, centre);
+        check(held(giver).isEmpty(), "the middle should take the totem");
+        pause(10);
         hand(giver, new ItemStack(Material.DIAMOND_SWORD));
     }
 
@@ -2070,10 +2081,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void openTithe() throws Exception {
         diamond(SMALL);
         giveLives(ann, SMALL, new int[] {1, 4, 1, 1});
-        check(displays() == 4, "four gifts should wait, got " + displays());
+        check(displays() == 5, "five gifts should wait, got " + displays());
         pause(10);
         begin(ann);
-        check(displays() == 0, "it should take the gifts, left: " + displays());
+        check(displays() == 1, "it should take all but the totem, left: " + displays());
     }
 
     private void bleed(FakePlayer giver, int point, int radius) throws Exception {
@@ -2403,7 +2414,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(10);
         begin(ann);
         told(ann, "- " + message);
-        check(displays() == 4 && bereft(ann) == 0, "refusing should cost nothing, gifts: " + displays());
+        check(displays() == 5 && bereft(ann) == 0, "refusing should cost nothing, gifts: " + displays());
     }
 
     private void titheRefusals() throws Exception {
@@ -2643,6 +2654,12 @@ public final class RitesTest extends JavaPlugin implements Listener {
         forget();
         click(ann, cauldron(0, SMALL));
         whispered("That gift belongs elsewhere.");
+        hand(ann, new ItemStack(Material.TOTEM_OF_UNDYING));
+        click(ann, cauldron(0, SMALL));
+        whispered("That gift belongs elsewhere.");
+        hand(ann, new ItemStack(Material.HEART_OF_THE_SEA));
+        click(ann, centre);
+        whispered("That gift belongs elsewhere.");
         hand(ann, new ItemStack(Material.GHAST_TEAR, 3));
         click(ann, cauldron(1, SMALL));
         whispered("It is not enough. The east wants 4.");
@@ -2666,7 +2683,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         click(ann, cauldron(2, SMALL));
         forget();
         begin(ann);
-        told(ann, "- The north Cauldron waits for 1 Totem Of Undying.");
+        told(ann, "- The north Cauldron waits for 1 Heart Of The Sea.");
         check(displays() == 1 && bereft(ann) == 0, "ringing early should cost nothing");
         sync(() -> {
             rites.reload();
@@ -2956,7 +2973,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(10);
         begin(ann);
         told(ann, "- This circle has nothing left to give you.");
-        check(displays() == 4, "the gifts should stay");
+        check(displays() == 5, "the gifts should stay");
         about(most(ann), 40, "she should keep her hearts");
 
         // With someone who can still gain from it, it opens.
@@ -2966,7 +2983,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         hand(ben, new ItemStack(Material.IRON_AXE));
         pause(10);
         begin(ann);
-        check(displays() == 0, "it should take the gifts");
+        check(displays() == 1, "it should take all but the totem");
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, SMALL);
             bleed(ben, i, SMALL);
@@ -3027,6 +3044,15 @@ public final class RitesTest extends JavaPlugin implements Listener {
             check(dropped(life) + count(life) > 0, life + " should come back");
         }
         check(bereft(ann) == 0 && sync(this::monsters).isEmpty(), "nobody should be punished");
+        check(displays() == 1, "the totem should wait where it was");
+        pause(10);
+        sync(() -> {
+            // The gifts dropped at her feet, and she may be holding some by now.
+            ann.bukkit.getInventory().clear();
+            ann.click(centre);
+            return null;
+        });
+        check(count(Material.TOTEM_OF_UNDYING) == 1 && displays() == 0, "an empty hand should take it back");
         about(most(ann), 20, "her hearts should be back");
     }
 

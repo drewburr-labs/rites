@@ -14,11 +14,16 @@ import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 
-/** Everything that defines the tithe. A performance of it is a {@link TitheSession}. Health is in points, two to a heart. */
+/**
+ * Everything that defines the tithe. A performance of it is a {@link TitheSession}. Health is in points, two to a heart.
+ *
+ * @param life lies on the centre until the end, or null if nothing has to
+ */
 public record Tithe(
         String name,
         DiamondAltar altar,
         List<Condition> conditions,
+        Offering life,
         Map<Point, Offering> offerings,
         List<Size> sizes,
         double cut,
@@ -58,6 +63,9 @@ public record Tithe(
                 + offering.getValue().amounts().stream().map(String::valueOf).collect(Collectors.joining("/")) + " "
                 + offering.getValue().item().getKey().getKey()).collect(Collectors.joining(", "))
                 + ". Until it begins, an empty hand takes one back");
+        if (life != null) {
+            lines.add("Lay " + life.item().getKey().getKey() + " on the centre the same way. It stays there until the end");
+        }
         lines.add("Use the book of the rite on the centre. That takes the gifts");
         lines.add("Four times: everyone clicks the glowing cauldron with their weapon, then kills the wave that comes");
         lines.add("Right-click someone who is down to raise them for a heart");
@@ -82,7 +90,11 @@ public record Tithe(
                 + offerings.entrySet().stream().map(offering -> Character.toUpperCase(offering.getKey().label().charAt(0))
                         + offering.getKey().label().substring(1) + ": " + range(offering.getValue().amounts()) + " "
                         + RiteBook.name(offering.getValue().item())).collect(Collectors.joining("\n"))));
-        pages.add(RiteBook.page("To begin", "With all four in place, step inside and use this book on the " + RiteBook.name(altar.centre())
+        if (life != null) {
+            pages.add(RiteBook.page("The life", "Use " + range(life.amounts()) + " " + RiteBook.name(life.item()) + " on the "
+                    + RiteBook.name(altar.centre()) + ".\n\nIt hangs above it until the end, and then it is spent."));
+        }
+        pages.add(RiteBook.page("To begin", "With all of it in place, step inside and use this book on the " + RiteBook.name(altar.centre())
                 + ".\n\nThen nobody may join or leave.\n\nBefore, a bare hand takes one back."));
         pages.add(RiteBook.page("The cuts", "A Cauldron glows. Everyone uses their weapon on it once.\n\nA cut lowers your hearts"
                 + " until the end. Nothing heals you.\n\nThen step back from it."));

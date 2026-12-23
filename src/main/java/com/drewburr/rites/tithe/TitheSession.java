@@ -38,6 +38,7 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -74,6 +75,8 @@ public final class TitheSession {
     private final Map<UUID, Integer> trespassers = new HashMap<>();
     private final Map<Player, Integer> quietUntil = new HashMap<>();
     private final List<ItemStack> gifts;
+    /** Hangs above the centre until the end. Null if the rite needs none. */
+    private final ItemDisplay life;
     private final List<BlockDisplay> blood = new ArrayList<>();
     private final List<Mob> monsters = new ArrayList<>();
     private final List<Projectile> missiles = new ArrayList<>();
@@ -90,7 +93,8 @@ public final class TitheSession {
     private boolean risen;
     private boolean over;
 
-    TitheSession(TitheManager manager, Tithe tithe, Tithe.Size size, Block centre, List<Player> players, List<ItemStack> gifts) {
+    TitheSession(TitheManager manager, Tithe tithe, Tithe.Size size, Block centre, List<Player> players, List<ItemStack> gifts, ItemDisplay life) {
+        this.life = life;
         this.manager = manager;
         this.tithe = tithe;
         this.size = size;
@@ -103,6 +107,9 @@ public final class TitheSession {
     void open() {
         Toll.ring(centre);
         show = manager.stage().begin(Style.BLOOD, Tithe.ID, tithe.name(), centre, size.radius());
+        if (life != null) {
+            show.lift(life);
+        }
         for (Player player : online()) {
             player.showBossBar(bar);
             say(player, "The circle is closed. Nobody may join, and nobody may leave.", NamedTextColor.GRAY);
@@ -732,6 +739,7 @@ public final class TitheSession {
         close();
         players.forEach(player -> say(player, "What you gave comes back to you, and more.", NamedTextColor.DARK_RED));
         givers.keySet().forEach(id -> manager.fates().bless(id, size.hearts()));
+        spend(Particle.TOTEM_OF_UNDYING);
         show.spill(players);
         for (Point point : Point.values()) {
             Location place = cauldron(point).getLocation().add(0.5, 1, 0.5);
@@ -742,6 +750,14 @@ public final class TitheSession {
         sound(Sound.ITEM_TOTEM_USE, 0.7f);
         monsters.forEach(Entity::remove);
         monsters.clear();
+    }
+
+    private void spend(Particle particle) {
+        if (life != null && life.isValid()) {
+            // It hangs higher than the display itself, by as much as the show has raised it.
+            life.getWorld().spawnParticle(particle, life.getLocation().add(0, 1, 0), 80, 0.3, 0.4, 0.3, 0.35);
+            manager.relics().remove(life);
+        }
     }
 
     private void fail(String reason, Player intruder) {
@@ -761,6 +777,7 @@ public final class TitheSession {
                     .forEach(player -> player.sendMessage(message));
             manager.fates().bereave(intruder.getUniqueId(), size.minutes() * 60);
         }
+        spend(Particle.LARGE_SMOKE);
         show.scatter();
         givers.keySet().forEach(id -> manager.fates().bereave(id, size.minutes() * 60 / 2));
         sound(Sound.ENTITY_WITHER_DEATH, 0.8f);
@@ -777,7 +794,7 @@ public final class TitheSession {
         if (over) {
             return;
         }
-        // Nobody in the rite is to blame, so the gifts come back even though they were taken.
+        // Nobody in the rite is to blame, so the gifts come back even though they were taken. The life was only borrowed.
         show.clear();
         gifts.forEach(gift -> centre.getWorld().dropItem(centre.getLocation().add(0.5, 1.2, 0.5), gift));
         close();

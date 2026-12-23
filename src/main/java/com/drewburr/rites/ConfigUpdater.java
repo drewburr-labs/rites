@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 9;
+    private static final int LATEST = 10;
 
     private ConfigUpdater() {}
 
@@ -32,6 +32,9 @@ final class ConfigUpdater {
         if (version < 7 && !config.contains("pages", true)) {
             copy(defaults, config, "pages");
         }
+        if (version < 10) {
+            moveTotem(config, defaults);
+        }
         if (!config.contains("effects", true)) {
             config.set("effects", defaults.getString("effects"));
             config.setComments("effects", defaults.getComments("effects"));
@@ -39,6 +42,20 @@ final class ConfigUpdater {
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));
         return true;
+    }
+
+    /** The totem used to lie on the north cauldron. Whatever the owner chose instead is left alone. */
+    private static void moveTotem(FileConfiguration config, Configuration defaults) {
+        String north = "tithe.offerings.north";
+        if (!"totem_of_undying".equals(config.getString(north + ".item")) || config.contains("tithe.offerings.centre", true)) {
+            return;
+        }
+        List<Integer> amounts = config.getIntegerList(north + ".amounts");
+        config.set("tithe.offerings.centre.item", "totem_of_undying");
+        config.set("tithe.offerings.centre.amounts", amounts);
+        config.set(north + ".item", "heart_of_the_sea");
+        config.set(north + ".amounts", amounts.stream().map(amount -> 1).toList());
+        config.setComments("tithe.offerings.centre", defaults.getComments("tithe.offerings.centre"));
     }
 
     /** Rites used to end with a bell. Now they end with a bow, or with the last of the monsters. */
