@@ -2,7 +2,7 @@
 
 A Paper plugin that adds enchantments you earn by performing a ritual. There is no recipe: the ritual is the crafting.
 
-Each rite is a sequence of acts that resembles what it grants. It takes place at an altar you build, needs conditions you can't buy, and burns your offerings if you get it wrong. Each performance enchants one piece. One player can perform any rite, and others can take part.
+Each rite is a sequence of acts that resembles what it grants. It takes place at an altar you build, needs conditions you can't buy, and burns your offerings if you get it wrong. One player can perform any rite, and others can take part.
 
 Works on Paper 26.3 and 26.4 with unmodified clients.
 
@@ -58,7 +58,46 @@ The candles light themselves and the helmet is bound.
 
 If the rite breaks, or dawn comes first, the candles go out, one of them is destroyed, and everyone in the circle is blinded for 20 seconds.
 
+## The Tithe
+
+Grants **life steal** for a while to everyone who takes part. Melee hits heal 20% of the damage they do, or 10% against players. Dying ends it. Repeating the rite starts the time again instead of adding to it, and the time only runs while you are online.
+
+### The altar
+
+- Crying obsidian, with a bell within two blocks of it
+- A diamond floor of red nether bricks, level with the ground
+- A cauldron at each of its four points, level with the crying obsidian
+
+The larger the diamond, the longer the blessing and the worse the monsters. The number of people is a limit, not a requirement.
+
+| Center to point | Floor blocks | Most people | Lasts |
+|---|---|---|---|
+| 4 | 40 | 2 | 15 minutes |
+| 6 | 84 | 4 | 20 minutes |
+| 8 | 144 | 6 | 25 minutes |
+| 10 | 220 | 8 | 30 minutes |
+
+### The rite
+
+1. At night, everyone steps inside without armor or shields, and one of you rings the bell.
+2. Put the offerings in the cauldrons in order: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 2 to 5 echo shards to the west. Larger diamonds take more.
+3. One cauldron glows, starting in the north. Everyone right-clicks it with a sword or an axe. Each cut lowers your maximum by a heart and a half until the end, and always costs at least half a heart.
+4. Kill everything that comes. Then the next cauldron glows.
+5. After the fourth wave, ring the bell.
+
+Nothing heals you during the rite. The monsters drop nothing, harm no blocks, and ignore everyone outside. A full moon adds five minutes and makes them tougher.
+
+You don't die in the rite. You fall, and someone can raise you by right-clicking you, which costs them a heart. If one person is still standing at the end, everyone is blessed, but if whoever rang the first bell is down, for half as long. Losing your connection counts as falling.
+
+The rite breaks if everyone is down, or if anyone leaves, wears armor, holds a shield, fights with anything but a sword or an axe, or takes too long. Everyone in it then loses half their hearts for half as long as the blessing would have lasted.
+
+### Outsiders
+
+Watching from outside is safe. Stepping inside hurts more every second and kills in about five, whatever you wear, but doesn't break the rite. Hitting, healing or raising anyone, hitting a monster, touching a block, or sending anything in does. Whoever does it is named to everyone nearby, loses half their hearts for as long as the blessing would have lasted, and has the remaining monsters to deal with.
+
 ## Helpers
+
+This is about The Calling and The Vigil.
 
 Whoever stands by a pedestal at the opening bell becomes its bearer. Players make the offering, and tend the candle, at their own point. The caller does the rest. Everyone has to step in to the altar at the end.
 
@@ -79,7 +118,7 @@ Put the jar in the server's `plugins` folder and restart. The plugin adds real e
 
 ## Configuration
 
-`plugins/Rites/config.yml` sets the altar, conditions, offerings and timings of each rite. You can add a rite by combining the same pieces.
+`plugins/Rites/config.yml` sets the altar, conditions, offerings and timings of each rite. The Tithe has its own section, with the waves for each size. You can add a rite by combining the same pieces.
 
 Conditions can be required at the opening bell (`begin`) or for the whole rite (`throughout`):
 

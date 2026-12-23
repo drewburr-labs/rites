@@ -1,0 +1,104 @@
+package com.drewburr.rites.tithe;
+
+import com.drewburr.rites.rite.AltarShape;
+import com.drewburr.rites.rite.Condition;
+import com.drewburr.rites.rite.Guide;
+import com.drewburr.rites.rite.Point;
+import com.drewburr.rites.rite.RiteBook;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.entity.EntityType;
+import org.bukkit.inventory.ItemStack;
+
+/** Everything that defines the tithe. A performance of it is a {@link TitheSession}. Health is in points, two to a heart. */
+public record Tithe(
+        String name,
+        DiamondAltar altar,
+        List<Condition> conditions,
+        Map<Point, Offering> offerings,
+        List<Size> sizes,
+        double cut,
+        double leastCut,
+        Seconds seconds,
+        FullMoon fullMoon,
+        LifeSteal lifeSteal,
+        double heartLoss) implements Guide {
+
+    /** The amounts are in the order of the sizes. */
+    public record Offering(Material item, List<Integer> amounts) {}
+
+    /** @param leader comes with the last wave, or null */
+    public record Size(int index, int radius, int people, int minutes, List<Map<EntityType, Integer>> waves, EntityType leader) {}
+
+    public record Seconds(int offer, int cut, int wave, int close) {}
+
+    public record FullMoon(int minutes, double health) {}
+
+    public record LifeSteal(double monsters, double players) {}
+
+    /** What the conditions see of an altar this size. */
+    AltarShape shape(Size size) {
+        return new AltarShape(altar.centre(), java.util.Set.of(Material.CAULDRON), altar.base(), size.radius());
+    }
+
+    @Override
+    public List<String> describe() {
+        List<String> lines = new ArrayList<>();
+        lines.add("Altar: " + altar.centre().getKey().getKey() + " centre, a cauldron at each point of a diamond floor of "
+                + altar.base().getKey().getKey() + ", bell within " + AltarShape.BELL_REACH);
+        sizes.forEach(size -> lines.add(size.radius() + " blocks to each point (" + DiamondAltar.floor(size.radius()).size()
+                + " floor blocks): up to " + size.people() + " people, " + size.minutes() + " minutes"));
+        conditions.forEach(condition -> lines.add("To begin: " + condition.spec()));
+        lines.add("Everyone inside at the opening bell takes part. No armor or shields, only swords and axes");
+        lines.add("Offer, in order, " + offerings.entrySet().stream().map(offering -> offering.getKey().label() + " "
+                + offering.getValue().amounts().stream().map(String::valueOf).collect(Collectors.joining("/")) + " "
+                + offering.getValue().item().getKey().getKey()).collect(Collectors.joining(", ")) + " (" + seconds.offer() + "s each)");
+        lines.add("Four times: everyone clicks the glowing cauldron with their weapon, then kills the wave that comes");
+        lines.add("Right-click someone who is down to raise them for a heart");
+        lines.add("Ring the bell");
+        return lines;
+    }
+
+    @Override
+    public ItemStack book() {
+        List<Component> pages = new ArrayList<>();
+        pages.add(RiteBook.page(name, "Grants life steal to everyone who takes part, for a while.\n\n"
+                + "You can only take life after giving up your own."));
+        pages.add(RiteBook.page("The altar", "At its heart, " + RiteBook.name(altar.centre()) + ".\n\nA Bell within "
+                + AltarShape.BELL_REACH + " blocks of it.\n\nA Cauldron at each point of the floor: north, east, south, west."));
+        pages.add(RiteBook.page("The floor", "A diamond of " + RiteBook.name(altar.base())
+                + ", level with the ground.\n\nEach row is 2 longer than the last, from 1 at the north point to the middle, then shorter again."));
+        pages.add(RiteBook.page("The sizes", "Blocks from the heart to a point, blocks of floor, most people, minutes:\n\n"
+                + sizes.stream().map(size -> size.radius() + ": " + DiamondAltar.floor(size.radius()).size() + ", "
+                        + size.people() + ", " + size.minutes()).collect(Collectors.joining("\n"))));
+        pages.add(RiteBook.page("Before you begin", "Needed at the first bell:\n\n"
+                + conditions.stream().map(condition -> "- " + condition.words()).collect(Collectors.joining("\n"))
+                + "\n\nTake off all armor. Bring no shield, and only a sword or an axe."));
+        pages.add(RiteBook.page("To begin", "Everyone steps inside. One of you rings the Bell.\n\nFrom then on, nobody may join or leave."));
+        pages.add(RiteBook.page("The offerings", "In the Cauldrons, in this order, more for a larger floor:\n"
+                + offerings.entrySet().stream().map(offering -> Character.toUpperCase(offering.getKey().label().charAt(0))
+                        + offering.getKey().label().substring(1) + ": " + range(offering.getValue().amounts()) + " "
+                        + RiteBook.name(offering.getValue().item())).collect(Collectors.joining("\n"))));
+        pages.add(RiteBook.page("The cuts", "A Cauldron glows. Everyone uses their weapon on it once.\n\nA cut lowers your hearts"
+                + " until the end. Nothing heals you.\n\nThen they come."));
+        pages.add(RiteBook.page("The waves", "Kill them all and the next Cauldron glows.\n\nFour cuts, four waves, each worse."
+                + "\n\nThen ring the Bell."));
+        pages.add(RiteBook.page("The fallen", "Nobody dies here. You fall, until someone uses a hand on you and gives you a heart of theirs."
+                + "\n\nIf all fall, it breaks."));
+        pages.add(RiteBook.page("The answer", "If one still stands, all are blessed.\n\nIf whoever began it is down, for half as long."
+                + "\n\nDying ends the blessing."));
+        pages.add(RiteBook.page("If it breaks", "You all lose hearts for a while.\n\nAn outsider who meddles breaks it, and pays"
+                + " twice as long. Just watching from outside is safe."));
+        return RiteBook.bind(name, pages);
+    }
+
+    private static String range(List<Integer> amounts) {
+        int least = amounts.getFirst();
+        int most = amounts.getLast();
+        return least == most ? String.valueOf(least) : least + "-" + most;
+    }
+}

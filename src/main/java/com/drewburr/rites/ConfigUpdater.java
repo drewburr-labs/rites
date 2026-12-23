@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 3;
+    private static final int LATEST = 4;
 
     private ConfigUpdater() {}
 
@@ -26,6 +26,9 @@ final class ConfigUpdater {
         String north = "rites.vigil.offerings.north.item";
         if (config.contains(north, true) && "golden_carrot".equals(config.getString(north))) {
             config.set(north, "golden_apple");
+        }
+        if (version < 4 && !config.contains("tithe", true)) {
+            copy(defaults, config, "tithe");
         }
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));

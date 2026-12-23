@@ -21,12 +21,15 @@ public final class RiteBook {
     private RiteBook() {}
 
     public static ItemStack write(Rite rite) {
+        return bind(rite.name(), pages(rite));
+    }
+
+    public static ItemStack bind(String title, List<Component> pages) {
         ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
         book.editMeta(BookMeta.class, meta -> {
-            String title = rite.name();
             meta.setTitle(title.length() > LONGEST_TITLE ? title.substring(0, LONGEST_TITLE) : title);
             meta.setAuthor("an unknown hand");
-            pages(rite).forEach(meta::addPages);
+            pages.forEach(meta::addPages);
         });
         return book;
     }
@@ -75,7 +78,7 @@ public final class RiteBook {
                 .collect(Collectors.joining(", "));
     }
 
-    private static Component page(String title, String body) {
+    public static Component page(String title, String body) {
         return page(title, Component.text(body));
     }
 

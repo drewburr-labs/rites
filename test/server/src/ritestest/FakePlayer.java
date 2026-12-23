@@ -29,7 +29,10 @@ import net.minecraft.world.phys.Vec3;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
 
 /** A player with no client behind it. Its actions go through the same server code as a real player's. */
 final class FakePlayer {
@@ -70,6 +73,12 @@ final class FakePlayer {
                 handle.connection.handleUseItem(new ServerboundUseItemPacket(hand, ++sequence, handle.getYRot(), handle.getXRot()));
             }
         }
+    }
+
+    /** Right-clicks a player or a creature. */
+    void clickEntity(Entity target) {
+        // The server announces this before it does anything, and none of what is clicked here does anything by itself.
+        new PlayerInteractEntityEvent(bukkit, target, EquipmentSlot.HAND).callEvent();
     }
 
     /** Forgets everything the server has sent so far. */

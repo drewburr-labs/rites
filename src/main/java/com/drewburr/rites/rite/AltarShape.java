@@ -32,6 +32,21 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
         return tiles;
     }
 
+    /** The same for a diamond, whose rows are 1, 3, 5 and so on up to the middle, and back again. */
+    public static List<Tile> diamond(int radius) {
+        List<Tile> tiles = new ArrayList<>();
+        for (int z = -radius; z <= radius; z++) {
+            for (int x = -radius; x <= radius; x++) {
+                int distance = Math.abs(x) + Math.abs(z);
+                if (distance > 0 && distance <= radius) {
+                    tiles.add(new Tile(x, z));
+                }
+            }
+        }
+        tiles.sort(Comparator.comparingInt(tile -> Math.abs(tile.x) + Math.abs(tile.z)));
+        return tiles;
+    }
+
     public boolean isComplete(Block centreBlock) {
         return findProblem(centreBlock) == null;
     }
@@ -60,7 +75,7 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
     }
 
     /** "2 north, 1 east" */
-    private static String describe(Tile tile) {
+    public static String describe(Tile tile) {
         List<String> parts = new ArrayList<>();
         if (tile.z != 0) {
             parts.add(Math.abs(tile.z) + (tile.z < 0 ? " north" : " south"));
@@ -84,7 +99,7 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
         return false;
     }
 
-    private static boolean hasBell(Block centreBlock) {
+    public static boolean hasBell(Block centreBlock) {
         for (int x = -BELL_REACH; x <= BELL_REACH; x++) {
             for (int y = -1; y <= BELL_REACH; y++) {
                 for (int z = -BELL_REACH; z <= BELL_REACH; z++) {

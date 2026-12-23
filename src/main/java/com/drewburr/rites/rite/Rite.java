@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
 
 /** Everything that defines a rite. A performance of one is a {@link RiteSession}. */
 public record Rite(
@@ -18,11 +19,16 @@ public record Rite(
         Map<Point, Offering> offerings,
         List<Supplier<Step>> steps,
         Answer answer,
-        Failure failure) {
+        Failure failure) implements Guide {
 
     public record Failure(boolean destroysPedestal, double nitwitWanderChance) {}
 
-    /** Plain instructions, for administrators. Players are meant to work it out. */
+    @Override
+    public ItemStack book() {
+        return RiteBook.write(this);
+    }
+
+    @Override
     public List<String> describe() {
         List<String> lines = new ArrayList<>();
         lines.add("Altar: " + altar.centre().getKey().getKey() + " centre, four pedestals " + altar.radius()
