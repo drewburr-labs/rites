@@ -29,15 +29,9 @@ public final class OfferStep implements Step {
         return Point.values()[index];
     }
 
-    /** The player who gives at this point. The caller gives for empty points and for villagers. */
-    private static Player giver(RiteSession session, Point point) {
-        Bearer bearer = session.bearer(point);
-        return bearer == null || bearer.player() == null ? session.caller() : bearer.player();
-    }
-
     @Override
     public String hint(RiteSession session, Player player) {
-        return player.equals(giver(session, point()))
+        return player.equals(session.giver(point()))
                 ? "The " + point().label() + " waits for its gift."
                 : "Hold your place.";
     }
@@ -74,10 +68,13 @@ public final class OfferStep implements Step {
         ItemStack held = player.getInventory().getItemInMainHand();
         boolean isGift = session.rite().offerings().values().stream().anyMatch(offering -> offering.item() == held.getType());
         if (!isGift) {
+            if (!held.isEmpty()) {
+                session.tell(player, "That is no gift for this rite.");
+            }
             return Result.CONTINUE;
         }
         Point point = point();
-        if (!player.equals(giver(session, clicked))) {
+        if (!player.equals(session.giver(clicked))) {
             session.tell(player, "This is not yours to give.");
             return Result.CONTINUE;
         }
@@ -90,11 +87,11 @@ public final class OfferStep implements Step {
             return Result.broken("The gift was wrong.");
         }
         Bearer bearer = session.bearer(point);
-        if (bearer != null && bearer.isWandering()) {
+        if (session.isAbsent(point)) {
             session.tell(player, "Nobody is here to bear it.");
             return Result.CONTINUE;
         }
-        int cost = session.cost(point);
+        int cost = offering.amount();
         if (held.getAmount() < cost) {
             session.tell(player, "It is not enough.");
             return Result.CONTINUE;

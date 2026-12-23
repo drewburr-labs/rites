@@ -18,8 +18,12 @@ import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
 
-/** Something about the world that must be true, and that players mostly cannot buy. */
-public record Condition(String spec, String refusal, BiPredicate<Block, AltarShape> test) {
+/**
+ * Something about the world that must be true, and that players mostly cannot buy.
+ *
+ * @param words how the book puts it
+ */
+public record Condition(String spec, String words, String refusal, BiPredicate<Block, AltarShape> test) {
     public boolean isMet(Block centre, AltarShape shape) {
         return test.test(centre, shape);
     }
@@ -30,17 +34,17 @@ public record Condition(String spec, String refusal, BiPredicate<Block, AltarSha
         String name = colon < 0 ? spec : spec.substring(0, colon);
         String argument = colon < 0 ? "" : spec.substring(colon + 1);
         return switch (name) {
-            case "thunderstorm" -> new Condition(spec, "The sky is too quiet.",
+            case "thunderstorm" -> new Condition(spec, "a thunderstorm", "The sky is too quiet.",
                     (centre, shape) -> centre.getWorld().isThundering() && centre.getWorld().hasStorm());
-            case "night" -> new Condition(spec, "The sun is watching.", (centre, shape) -> isNight(centre.getWorld()));
-            case "day" -> new Condition(spec, "The sun is away.",
+            case "night" -> new Condition(spec, "night", "The sun is watching.", (centre, shape) -> isNight(centre.getWorld()));
+            case "day" -> new Condition(spec, "day", "The sun is away.",
                     (centre, shape) -> !centre.getWorld().isFixedTime() && !isNight(centre.getWorld()));
-            case "open-sky" -> new Condition(spec, "The circle cannot see the sky.", Condition::seesSky);
+            case "open-sky" -> new Condition(spec, "open sky above", "The circle cannot see the sky.", Condition::seesSky);
             case "moon" -> {
                 Set<MoonPhase> phases = argument(spec, argument).stream()
                         .map(phase -> MoonPhase.valueOf(phase.toUpperCase(Locale.ROOT)))
                         .collect(Collectors.toCollection(() -> EnumSet.noneOf(MoonPhase.class)));
-                yield new Condition(spec, "The moon wears the wrong face.",
+                yield new Condition(spec, words(argument, " or "), "The moon wears the wrong face.",
                         (centre, shape) -> phases.contains(centre.getWorld().getMoonPhase()));
             }
             case "biome" -> {
@@ -48,7 +52,7 @@ public record Condition(String spec, String refusal, BiPredicate<Block, AltarSha
                 for (String option : argument(spec, argument)) {
                     options.add(biome(option));
                 }
-                yield new Condition(spec, "This land will not hear it.",
+                yield new Condition(spec, "in " + words(argument, " or "), "This land will not hear it.",
                         (centre, shape) -> options.stream().anyMatch(option -> option.test(centre, shape)));
             }
             case "darkness" -> {
@@ -56,10 +60,14 @@ public record Condition(String spec, String refusal, BiPredicate<Block, AltarSha
                 if (radius < 1 || radius > 24) {
                     throw new IllegalArgumentException("darkness must be between 1 and 24: " + spec);
                 }
-                yield new Condition(spec, "Another light intrudes.", (centre, shape) -> isDark(centre, radius));
+                yield new Condition(spec, "no light but the sky's within " + radius + " blocks", "Another light intrudes.", (centre, shape) -> isDark(centre, radius));
             }
             default -> throw new IllegalArgumentException("unknown condition: " + spec);
         };
+    }
+
+    private static String words(String argument, String or) {
+        return argument.replace("minecraft:", "").replace("#", "").replace('_', ' ').replace("|", or);
     }
 
     private static List<String> argument(String spec, String argument) {
@@ -90,7 +98,8 @@ public record Condition(String spec, String refusal, BiPredicate<Block, AltarSha
         return block.getWorld().getHighestBlockYAt(block.getX(), block.getZ(), HeightMap.MOTION_BLOCKING) > block.getY();
     }
 
-    private static boolean isDark(Block centre, int radius) {
+    /** Whether no block sheds light within this many blocks. Moonlight doesn't count. */
+    public static boolean isDark(Block centre, int radius) {
         for (int x = -radius; x <= radius; x++) {
             for (int y = -1; y <= 4; y++) {
                 for (int z = -radius; z <= radius; z++) {

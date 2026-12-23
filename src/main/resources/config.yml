@@ -1,5 +1,8 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
+# Used to add new rites when the plugin is updated. Leave it as it is.
+config-version: 2
+
 magnet:
   # Reach in blocks for levels I, II and III.
   range: [4, 7, 10]
@@ -47,13 +50,6 @@ rites:
       south: { item: gold_block, amount: 8, villagers: [cleric] }
       west: { item: redstone_block, amount: 16, villagers: [cleric, librarian] }
 
-    # Alone, a caller can enhance one item. Every two helpers allow one more.
-    capacity:
-      helpers-per-extra-item: 2
-      max-items: 3
-      # Each extra item adds this fraction of the offerings.
-      extra-item-cost: 0.5
-
     # The acts between the opening bell and the answer, in order.
     # "seconds" is the time allowed. For "offer" it applies to each offering.
     steps:
@@ -61,8 +57,66 @@ rites:
       - { act: walk, laps: 3, seconds: 60 }
       - { act: gather, seconds: 30 }
 
+    # How the world answers: "lightning", or "candles" for pedestals that can be lit.
+    answer: lightning
+
     # What happens when a rite is broken. The offerings always burn, and the gear survives.
     failure:
       destroys-pedestal: true
       # Chance that a nitwit wanders off after each act.
+      nitwit-wander-chance: 0.2
+
+  # Learn to see by going without. Enchants helmets with Night Sight.
+  vigil:
+    name: The Vigil
+    enchantment: rites:night_sight
+
+    altar:
+      # Glass that lets no light through.
+      centre: tinted_glass
+      pedestals:
+        - candle
+        - white_candle
+        - orange_candle
+        - magenta_candle
+        - light_blue_candle
+        - yellow_candle
+        - lime_candle
+        - pink_candle
+        - gray_candle
+        - light_gray_candle
+        - cyan_candle
+        - purple_candle
+        - blue_candle
+        - brown_candle
+        - green_candle
+        - red_candle
+        - black_candle
+      base: polished_blackstone
+      radius: 4
+
+    conditions:
+      begin: ["moon:new_moon", "darkness:12"]
+      throughout: [night, open-sky]
+
+    # Things of light and sight, given up with each flame.
+    offerings:
+      north: { item: golden_carrot, amount: 16, villagers: [farmer] }
+      east: { item: glow_ink_sac, amount: 16, villagers: [fisherman] }
+      south: { item: ender_eye, amount: 8, villagers: [cleric] }
+      west: { item: glowstone, amount: 16, villagers: [cleric, librarian] }
+
+    # "watch" is how long each candle burns before it may be put out. "seconds" starts after that.
+    # "hold" is how long everyone must sneak, with no light within "darkness" blocks.
+    steps:
+      - { act: offer, seconds: 30 }
+      - { act: kindle, seconds: 30 }
+      - { act: watch, watch: 40, seconds: 30 }
+      - { act: bow, hold: 15, darkness: 12, seconds: 60 }
+      - { act: gather, seconds: 30 }
+
+    answer: candles
+
+    failure:
+      destroys-pedestal: true
       nitwit-wander-chance: 0.2

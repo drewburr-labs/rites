@@ -56,6 +56,10 @@ public final class GatherStep implements Step {
 
     @Override
     public void recall(RiteSession session, Bearer bearer) {
+        drawIn(session, bearer);
+    }
+
+    static void drawIn(RiteSession session, Bearer bearer) {
         bearer.sendTo(bearer.point().standing(session.centre(), VILLAGER_PLACE));
     }
 
@@ -78,7 +82,7 @@ public final class GatherStep implements Step {
         return Result.DONE;
     }
 
-    private static boolean isClose(RiteSession session, Entity entity) {
+    static boolean isClose(RiteSession session, Entity entity) {
         Location offset = entity.getLocation().subtract(session.centre().getLocation().add(0.5, 0, 0.5));
         return Math.hypot(offset.getX(), offset.getZ()) <= CLOSE;
     }

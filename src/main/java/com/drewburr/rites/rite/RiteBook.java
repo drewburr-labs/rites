@@ -35,8 +35,8 @@ public final class RiteBook {
         AltarShape altar = rite.altar();
         List<Component> pages = new ArrayList<>();
         pages.add(page(rite.name(), Component.text("Grants ").append(rite.enchantment().description())
-                .append(Component.text(".\n\nPerform it again on the same piece for a higher level, up to "
-                        + rite.enchantment().getMaxLevel() + "."))));
+                .append(Component.text(rite.enchantment().getMaxLevel() == 1 ? "." : ".\n\nPerform it again on the same piece"
+                        + " for a higher level, up to " + rite.enchantment().getMaxLevel() + "."))));
         pages.add(page("The altar", "At its heart, a " + name(altar.centre()) + ".\n\nA Bell within " + AltarShape.BELL_REACH
                 + " blocks of it.\n\nFour pedestals: north, east, south and west, with " + (altar.radius() - 1)
                 + " empty blocks between each and the heart."));
@@ -58,12 +58,8 @@ public final class RiteBook {
         pages.add(page("The answer", "Stand back and wait. When the rite is answered, take the piece with an empty hand."));
         pages.add(page("If it breaks", "A wrong or late act breaks the rite. So does leaving, or ringing the Bell out of turn."
                 + "\n\nThe offerings burn. The piece survives."));
-        Capacity capacity = rite.capacity();
-        if (capacity.maxItems() > 1) {
-            pages.add(page("Helpers", "Alone, you can enhance 1 piece. Every " + capacity.helpersPerExtraItem()
-                    + " helpers allow 1 more, up to " + capacity.maxItems() + ".\n\nThey stand by the pedestals at the first bell."
-                    + " Each extra piece costs more."));
-        }
+        pages.add(page("Helpers", "You can do this alone.\n\nWhoever stands by a pedestal at the first bell must act there,"
+                + " stay, and step in at the end."));
         return pages;
     }
 
@@ -80,7 +76,7 @@ public final class RiteBook {
     }
 
     private static String list(List<Condition> conditions) {
-        return conditions.stream().map(condition -> "- " + condition.spec().replace('-', ' ').replace('_', ' '))
+        return conditions.stream().map(condition -> "- " + condition.words())
                 .collect(Collectors.joining("\n"));
     }
 

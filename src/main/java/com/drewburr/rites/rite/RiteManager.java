@@ -2,9 +2,11 @@ package com.drewburr.rites.rite;
 
 import com.destroystokyo.paper.entity.villager.Reputation;
 import com.destroystokyo.paper.entity.villager.ReputationType;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -65,7 +67,8 @@ public final class RiteManager implements Listener {
     }
 
     public void setRites(Map<String, Rite> loaded) {
-        rites = Map.copyOf(loaded);
+        // Keeps the configured order, which Map.copyOf would not.
+        rites = Collections.unmodifiableMap(new LinkedHashMap<>(loaded));
     }
 
     public void cancelAll() {
@@ -140,7 +143,27 @@ public final class RiteManager implements Listener {
         }
         if (mainHand && onCentre(event.getPlayer(), block)) {
             use(event);
+        } else if (event.getItem() != null && isWaitingPedestal(block)) {
+            // Otherwise the gift would be placed on the pedestal like any other block.
+            use(event);
+            whisper(event.getPlayer(), "The ritual has not begun.");
         }
+    }
+
+    /** Whether this is a pedestal of a complete altar that has gear on it, but no rite under way. */
+    private boolean isWaitingPedestal(Block block) {
+        for (Rite rite : rites.values()) {
+            if (!rite.altar().pedestals().contains(block.getType())) {
+                continue;
+            }
+            for (Point point : Point.values()) {
+                Block centre = point.from(block, -rite.altar().radius());
+                if (centre.getType() == rite.altar().centre() && rite.altar().isComplete(centre) && !relics.gearOn(centre).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -192,8 +215,8 @@ public final class RiteManager implements Listener {
                 }
             } else if (held.getEnchantmentLevel(rite.enchantment()) >= rite.enchantment().getMaxLevel()) {
                 whisper(player, "This piece is already at its full strength.");
-            } else if (gear.size() >= rite.capacity().maxItems()) {
-                whisper(player, "The altar is full.");
+            } else if (!gear.isEmpty()) {
+                whisper(player, "The altar takes one piece at a time.");
             } else {
                 layClicks.put(player.getUniqueId(), now);
                 relics.layGear(centre, held.clone(), gear.size());
@@ -203,6 +226,10 @@ public final class RiteManager implements Listener {
                 }
                 centre.getWorld().playSound(centre.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 1, 0.7f);
             }
+            return true;
+        }
+        if (held.getType().getEquipmentSlot().isArmor() && rites.values().stream().anyMatch(rite -> rite.altar().isComplete(centre))) {
+            whisper(player, "This altar has no use for that.");
             return true;
         }
         return false;
@@ -288,11 +315,12 @@ public final class RiteManager implements Listener {
             whisper(caller, NOT_READY);
             return;
         }
-        Map<Point, Bearer> bearers = findBearers(rite, centre, caller);
-        if (gear.size() > rite.capacity().items(bearers.size())) {
-            whisper(caller, "The circle is too small for so much.");
+        // Altars from before 0.2.0 may still hold several.
+        if (gear.size() > 1) {
+            whisper(caller, "The altar takes one piece at a time.");
             return;
         }
+        Map<Point, Bearer> bearers = findBearers(rite, centre, caller);
         RiteSession session = new RiteSession(this, rite, centre, caller, bearers, gear);
         sessions.put(centre, session);
         session.open();
@@ -348,7 +376,7 @@ public final class RiteManager implements Listener {
         return true;
     }
 
-    private static void whisper(Player player, String message) {
+    void whisper(Player player, String message) {
         player.sendActionBar(Component.text(message, NamedTextColor.GRAY, TextDecoration.ITALIC));
     }
 }

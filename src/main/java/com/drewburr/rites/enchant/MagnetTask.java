@@ -63,13 +63,8 @@ public final class MagnetTask extends BukkitRunnable {
     }
 
     private int level(Player player) {
-        int level = 0;
-        for (ItemStack armor : player.getInventory().getArmorContents()) {
-            if (armor != null) {
-                level = Math.max(level, armor.getEnchantmentLevel(magnet));
-            }
-        }
-        return level;
+        ItemStack chestplate = player.getInventory().getChestplate();
+        return chestplate == null ? 0 : chestplate.getEnchantmentLevel(magnet);
     }
 
     private static boolean canPull(Player player, Item item) {

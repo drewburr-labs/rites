@@ -3,6 +3,7 @@ package com.drewburr.rites.rite;
 import com.drewburr.rites.rite.step.Step;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -15,21 +16,19 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
-import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.entity.Item;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.util.Vector;
 
 /** One performance of a rite, from the opening bell to its answer. */
 public final class RiteSession {
     public static final int PERIOD = 2;
     private static final int ANSWER_DELAY = 60;
     private static final int LEAVE_MARGIN = 7;
+    private static final int QUIET = 40;
 
     private final RiteManager manager;
     private final Rite rite;
@@ -40,6 +39,7 @@ public final class RiteSession {
     private final Map<Point, ItemDisplay> offered = new EnumMap<>(Point.class);
     private final BossBar bar;
     private final List<Player> audience = new ArrayList<>();
+    private final Map<Player, Integer> quietUntil = new HashMap<>();
 
     private int stepIndex = -1;
     private Step step;
@@ -92,18 +92,38 @@ public final class RiteSession {
         return bearers.get(point);
     }
 
+    /** The player who acts at this point. The caller acts for empty points and for villagers. */
+    public Player giver(Point point) {
+        Bearer bearer = bearers.get(point);
+        return bearer == null || bearer.player() == null ? caller : bearer.player();
+    }
+
+    /** Whether the villager who should be at this point has wandered off. */
+    public boolean isAbsent(Point point) {
+        Bearer bearer = bearers.get(point);
+        return bearer != null && bearer.isWandering();
+    }
+
+    public Block pedestal(Point point) {
+        return point.from(centre, rite.altar().radius());
+    }
+
     public Iterable<Bearer> bearers() {
         return bearers.values();
     }
 
-    public int cost(Point point) {
-        return rite.capacity().cost(rite.offerings().get(point).amount(), gear.size());
+    public void offer(Point point, ItemStack item) {
+        offered.put(point, manager.relics().layOffering(pedestal(point), item));
+        sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f + 0.2f * offered.size());
     }
 
-    public void offer(Point point, ItemStack item) {
-        Block pedestal = point.from(centre, rite.altar().radius());
-        offered.put(point, manager.relics().layOffering(pedestal, item));
-        sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f + 0.2f * offered.size());
+    /** Burns the offering at this point. */
+    public void spend(Point point) {
+        ItemDisplay display = offered.remove(point);
+        if (display != null) {
+            display.getWorld().spawnParticle(Particle.FLAME, display.getLocation(), 30, 0.2, 0.2, 0.2, 0.05);
+            manager.relics().remove(display);
+        }
     }
 
     /** Pulls the offerings from their pedestals (0) towards the gear (1). */
@@ -120,8 +140,16 @@ public final class RiteSession {
         stepTicks = 0;
     }
 
+    /** Tells a player something about what they just did, and holds back hints so that it can be read. */
     public void tell(Player player, String message) {
-        player.sendActionBar(Component.text(message, NamedTextColor.GRAY, TextDecoration.ITALIC));
+        quietUntil.put(player, ticks + QUIET);
+        manager.whisper(player, message);
+    }
+
+    private void hint(Player player) {
+        if (ticks >= quietUntil.getOrDefault(player, 0)) {
+            manager.whisper(player, step.hint(this, player));
+        }
     }
 
     /** Nitwits lose interest between acts. The caller can fetch them back with a touch. */
@@ -171,7 +199,7 @@ public final class RiteSession {
         }
         bar.progress(Math.clamp(1f - (float) stepTicks / limit, 0f, 1f));
         if (ticks % 20 == 0) {
-            audience.forEach(player -> tell(player, step.hint(this, player)));
+            audience.forEach(this::hint);
             for (Point point : offered.keySet()) {
                 centre.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, offered.get(point).getLocation(), 4, 0.2, 0.2, 0.2, 0.02);
             }
@@ -206,7 +234,6 @@ public final class RiteSession {
         }
         return false;
     }
-
 
     boolean isHolding(Villager villager) {
         return !over && bearers.values().stream()
@@ -243,7 +270,8 @@ public final class RiteSession {
         }
         step = steps.get(stepIndex).get();
         step.begin(this);
-        audience.forEach(player -> tell(player, step.hint(this, player)));
+        quietUntil.clear();
+        audience.forEach(this::hint);
     }
 
     private void handle(Step.Result result) {
@@ -284,14 +312,10 @@ public final class RiteSession {
     }
 
     private void tickAnswer() {
-        World world = centre.getWorld();
-        Location heart = centre.getLocation().add(0.5, 1.6, 0.5);
-        world.spawnParticle(Particle.ELECTRIC_SPARK, heart, ticks / 2, 0.6, 0.8, 0.6, 0.1);
+        rite.answer().build(centre, ticks);
         if (ticks < ANSWER_DELAY) {
             return;
         }
-        // Only the light and sound of a strike, so nobody who did everything right gets hurt.
-        world.strikeLightningEffect(centre.getLocation().add(0.5, 1, 0.5));
         for (ItemDisplay display : gear) {
             if (display.isValid()) {
                 ItemStack item = display.getItemStack();
@@ -301,40 +325,31 @@ public final class RiteSession {
             }
         }
         offered.values().forEach(manager.relics()::remove);
-        for (Item item : world.getNearbyEntitiesByType(Item.class, heart, 16)) {
-            Vector path = heart.toVector().subtract(item.getLocation().toVector());
-            item.setVelocity(path.multiply(0.15).add(new Vector(0, 0.25, 0)));
-        }
-        audience.forEach(player -> player.sendMessage(Component.text("The sky answers.", NamedTextColor.AQUA, TextDecoration.ITALIC)));
+        rite.answer().succeed(rite, centre);
+        audience.forEach(player -> player.sendMessage(
+                Component.text(rite.answer().words(), NamedTextColor.AQUA, TextDecoration.ITALIC)));
         close();
     }
 
     private void fail(String reason) {
-        for (ItemDisplay display : offered.values()) {
-            display.getWorld().spawnParticle(Particle.FLAME, display.getLocation(), 30, 0.2, 0.2, 0.2, 0.05);
-            manager.relics().remove(display);
-        }
+        List.copyOf(offered.keySet()).forEach(this::spend);
         audience.forEach(player -> player.sendMessage(Component.text(reason + " The rite is broken.", NamedTextColor.RED)));
         close();
 
-        // The lightning goes astray and finds somebody in the circle.
-        List<LivingEntity> targets = new ArrayList<>(audience);
-        bearers.values().stream().filter(bearer -> bearer.villager() != null).forEach(bearer -> targets.add(bearer.entity()));
+        List<LivingEntity> circle = new ArrayList<>(audience);
+        bearers.values().stream().filter(bearer -> bearer.villager() != null).forEach(bearer -> circle.add(bearer.entity()));
         double reach = rite.altar().radius() + LEAVE_MARGIN + 3;
-        targets.removeIf(target -> !target.isValid() || !target.getWorld().equals(centre.getWorld())
+        circle.removeIf(target -> !target.isValid() || !target.getWorld().equals(centre.getWorld())
                 || target.getLocation().distanceSquared(centre.getLocation()) > reach * reach);
-        if (!targets.isEmpty()) {
-            manager.strike(targets.get(ThreadLocalRandom.current().nextInt(targets.size())).getLocation());
-        }
+        rite.answer().fail(manager, rite, centre, circle);
         if (rite.failure().destroysPedestal()) {
             Point point = Point.values()[ThreadLocalRandom.current().nextInt(Point.values().length)];
-            Block pedestal = point.from(centre, rite.altar().radius());
+            Block pedestal = pedestal(point);
             if (rite.altar().pedestals().contains(pedestal.getType())) {
                 pedestal.getWorld().spawnParticle(Particle.BLOCK, pedestal.getLocation().toCenterLocation(), 40, 0.3, 0.3, 0.3, pedestal.getBlockData());
                 pedestal.setType(Material.AIR);
             }
         }
-        sound(Sound.ENTITY_GENERIC_EXPLODE, 0.7f);
     }
 
     private void close() {

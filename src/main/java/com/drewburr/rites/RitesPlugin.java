@@ -1,6 +1,7 @@
 package com.drewburr.rites;
 
 import com.drewburr.rites.enchant.MagnetTask;
+import com.drewburr.rites.enchant.NightSightTask;
 import com.drewburr.rites.rite.Relics;
 import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteLoader;
@@ -23,6 +24,7 @@ public final class RitesPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(relics, this);
         getServer().getPluginManager().registerEvents(rites, this);
         magnet.runTaskTimer(this, 1, MagnetTask.PERIOD);
+        new NightSightTask(this).runTaskTimer(this, 1, NightSightTask.PERIOD);
         RitesCommand.register(this);
     }
 
@@ -44,6 +46,10 @@ public final class RitesPlugin extends JavaPlugin {
     }
 
     private void load() {
+        if (ConfigUpdater.update(getConfig())) {
+            saveConfig();
+            getSLF4JLogger().info("Added the rites that are new in this version to config.yml");
+        }
         rites.setRites(RiteLoader.load(getConfig().getConfigurationSection("rites"), getSLF4JLogger()));
         magnet.configure(getConfig());
     }

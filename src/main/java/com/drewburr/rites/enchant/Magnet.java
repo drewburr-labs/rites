@@ -14,7 +14,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.EquipmentSlotGroup;
 
 /**
- * A real enchantment, so vanilla clients show it. It is left out of every enchantment tag, which keeps it
+ * A real enchantment for chestplates, so vanilla clients show it. It is left out of every enchantment tag, which keeps it
  * out of enchanting tables, villager trades and loot: the rite is the only source.
  */
 @SuppressWarnings("UnstableApiUsage")
@@ -30,13 +30,13 @@ public final class Magnet {
         context.getLifecycleManager().registerEventHandler(RegistryEvents.ENCHANTMENT.compose(), event ->
                 event.registry().register(KEY, entry -> entry
                         .description(Component.text("Magnet"))
-                        .supportedItems(event.getOrCreateTag(ItemTypeTagKeys.ENCHANTABLE_ARMOR))
+                        .supportedItems(event.getOrCreateTag(ItemTypeTagKeys.ENCHANTABLE_CHEST_ARMOR))
                         .weight(1)
                         .maxLevel(MAX_LEVEL)
                         .anvilCost(8)
                         .minimumCost(EnchantmentCost.of(25, 10))
                         .maximumCost(EnchantmentCost.of(75, 10))
-                        .activeSlots(EquipmentSlotGroup.ARMOR)));
+                        .activeSlots(EquipmentSlotGroup.CHEST)));
     }
 
     public static Enchantment get() {

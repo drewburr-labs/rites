@@ -55,9 +55,13 @@ final class RitesCommand {
                                         })))
                         .then(Commands.literal("book")
                                 .requires(source -> source.getSender().hasPermission("rites.book"))
-                                .executes(context -> plugin.rites().size() == 1
-                                        ? giveBook(context.getSource(), plugin.rites().values().iterator().next())
-                                        : list(plugin, context.getSource().getSender()))
+                                .executes(context -> {
+                                    int given = 0;
+                                    for (Rite rite : plugin.rites().values()) {
+                                        given += giveBook(context.getSource(), rite);
+                                    }
+                                    return given;
+                                })
                                 .then(Commands.argument("rite", StringArgumentType.word())
                                         .suggests((context, builder) -> {
                                             plugin.rites().keySet().stream()

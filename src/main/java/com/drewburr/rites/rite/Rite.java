@@ -16,8 +16,8 @@ public record Rite(
         List<Condition> beginConditions,
         List<Condition> throughoutConditions,
         Map<Point, Offering> offerings,
-        Capacity capacity,
         List<Supplier<Step>> steps,
+        Answer answer,
         Failure failure) {
 
     public record Failure(boolean destroysPedestal, double nitwitWanderChance) {}
@@ -31,8 +31,6 @@ public record Rite(
         throughoutConditions.forEach(condition -> lines.add("Throughout: " + condition.spec()));
         lines.add("Lay the gear on the centre and ring the bell");
         steps.forEach(step -> lines.add(step.get().describe(this)));
-        lines.add("Up to " + capacity.maxItems() + " items: one alone, one more per "
-                + capacity.helpersPerExtraItem() + " helpers");
         return lines;
     }
 }

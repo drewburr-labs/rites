@@ -5,6 +5,7 @@ import io.netty.channel.embedded.EmbeddedChannel;
 import io.papermc.paper.entity.LookAnchor;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -14,6 +15,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -82,6 +84,23 @@ final class FakePlayer {
         return channel.outboundMessages().stream()
                 .filter(ClientboundSetActionBarTextPacket.class::isInstance)
                 .map(message -> ((ClientboundSetActionBarTextPacket) message).text().getString()).toList();
+    }
+
+    /** Everything said to the player lately, in chat and above the hotbar, without repeats. */
+    List<String> lately() {
+        channel.runPendingTasks();
+        List<String> said = new ArrayList<>();
+        for (Object message : channel.outboundMessages()) {
+            String text = switch (message) {
+                case ClientboundSetActionBarTextPacket bar -> bar.text().getString();
+                case ClientboundSystemChatPacket chat -> chat.content().getString();
+                default -> null;
+            };
+            if (text != null && (said.isEmpty() || !said.getLast().equals(text))) {
+                said.add(text);
+            }
+        }
+        return said.subList(Math.max(0, said.size() - 15), said.size());
     }
 
     /** Whether the server has told the client what is really in this inventory slot. */

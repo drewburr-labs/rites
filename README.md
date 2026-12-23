@@ -2,7 +2,7 @@
 
 A Paper plugin that adds enchantments you earn by performing a ritual. There is no recipe: the ritual is the crafting.
 
-Each rite is a sequence of acts that resembles what it grants. It takes place at an altar you build, needs conditions you can't buy, and burns your offerings if you get it wrong. One player can perform any rite. With helpers, a circle can enhance more items at once.
+Each rite is a sequence of acts that resembles what it grants. It takes place at an altar you build, needs conditions you can't buy, and burns your offerings if you get it wrong. Each performance enchants one piece. One player can perform any rite, and others can take part.
 
 Works on Paper 26.3 and 26.4 with unmodified clients.
 
@@ -10,7 +10,7 @@ Works on Paper 26.3 and 26.4 with unmodified clients.
 
 ## The Calling
 
-Grants **Magnet**, which draws dropped items to you. It fits any armor piece and has three levels, reaching 4, 7 and 10 blocks. Each performance raises it by one level. Sneaking switches it off.
+Grants **Magnet**, which draws dropped items to you. It fits chestplates and has three levels, reaching 4, 7 and 10 blocks. Each performance raises it by one level. Sneaking switches it off.
 
 ### The altar
 
@@ -20,45 +20,62 @@ Grants **Magnet**, which draws dropped items to you. It fits any armor piece and
 
 ### The rite
 
-1. During a thunderstorm, lay the armor on the lodestone and ring the bell.
+1. During a thunderstorm, lay a chestplate on the lodestone and ring the bell.
 2. Give the offerings in order: 16 iron blocks to the north, 16 copper blocks to the east, 8 gold blocks to the south, 16 redstone blocks to the west.
 3. Walk three laps around the altar sunwise (north to east).
 4. Step in to the altar and ring the bell.
 
-Lightning strikes and the armor is bound. Take it back with an empty hand.
+Lightning strikes and the chestplate is bound. Take it back with an empty hand.
 
-If the lodestone won't take the armor, the message above your hotbar says which part of the altar is wrong.
+If the lodestone won't take the chestplate, the message above your hotbar says which part of the altar is wrong.
 
-A wrong or late act breaks the rite, and so does leaving the circle, ringing the bell out of turn or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits someone in the circle instead. The armor always survives.
+A wrong or late act breaks the rite, and so does leaving the circle, ringing the bell out of turn or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits someone in the circle instead. The armor always survives. Items that are no part of the rite are refused and break nothing.
 
-### Helpers
+## The Vigil
 
-Whoever stands by a pedestal at the opening bell becomes its bearer. Players give the offering at their own point. The caller gives the rest. Everyone has to step in to the altar at the end.
+Grants **Night Sight**, permanent night vision while worn. It fits helmets and has one level.
 
-| Helpers | Items at once | Offerings |
-|---|---|---|
-| 0-1 | 1 | normal |
-| 2-3 | 2 | 1.5 times |
-| 4 | 3 | 2 times |
+### The altar
+
+- Tinted glass, with a bell within two blocks of it
+- Four pedestals, placed as in The Calling: a single unlit candle of any color level with the glass, on top of polished blackstone level with the floor
+- Open sky above, and no light from any block within 12 blocks
+
+### The rite
+
+1. On the night of a new moon, lay a helmet on the glass and ring the bell.
+2. Give the offerings in order: 16 golden carrots to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
+3. Light the candles in the same order, with flint and steel or a fire charge.
+4. Keep watch. Each candle in turn burns for 40 seconds, then chimes and turns blue. Only then, put it out with a click.
+5. In the dark, sneak beside the altar for 15 seconds. Light nearby or anyone standing up starts this again.
+6. Ring the bell.
+
+The candles light themselves and the helmet is bound.
+
+If the rite breaks, or dawn comes first, the candles go out, one of them is destroyed, and everyone in the circle is blinded for 20 seconds.
+
+## Helpers
+
+Whoever stands by a pedestal at the opening bell becomes its bearer. Players make the offering, and tend the candle, at their own point. The caller does the rest. Everyone has to step in to the altar at the end.
 
 Villagers can stand in for players if the caller has traded with them and their profession suits the offering:
 
-| Point | Professions |
-|---|---|
-| North | toolsmith, weaponsmith, armorer |
-| East | mason, armorer, toolsmith |
-| South | cleric |
-| West | cleric, librarian |
+| Point | The Calling | The Vigil |
+|---|---|---|
+| North | toolsmith, weaponsmith, armorer | farmer |
+| East | mason, armorer, toolsmith | fisherman |
+| South | cleric | cleric |
+| West | cleric, librarian | cleric, librarian |
 
-Nitwits will bear anything, but they wander off. Right-click one to fetch it back. If a rite fails, the lightning may turn a villager into a witch.
+Nitwits will bear anything, but they wander off. Right-click one to fetch it back. If The Calling fails, the lightning may turn a villager into a witch.
 
 ## Installing
 
-Put the jar in the server's `plugins` folder and restart. The plugin adds a real enchantment, so it can't be loaded without a restart. If you remove the plugin, Magnet disappears from existing items.
+Put the jar in the server's `plugins` folder and restart. The plugin adds real enchantments, so it can't be loaded without a restart. If you remove the plugin, they disappear from existing items.
 
 ## Configuration
 
-`plugins/Rites/config.yml` sets the altar, conditions, offerings, timings and capacity of each rite. You can add a rite by combining the same pieces.
+`plugins/Rites/config.yml` sets the altar, conditions, offerings and timings of each rite. You can add a rite by combining the same pieces.
 
 Conditions can be required at the opening bell (`begin`) or for the whole rite (`throughout`):
 

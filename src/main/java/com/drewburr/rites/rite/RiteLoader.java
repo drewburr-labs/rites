@@ -1,9 +1,12 @@
 package com.drewburr.rites.rite;
 
+import com.drewburr.rites.rite.step.BowStep;
 import com.drewburr.rites.rite.step.GatherStep;
+import com.drewburr.rites.rite.step.KindleStep;
 import com.drewburr.rites.rite.step.OfferStep;
 import com.drewburr.rites.rite.step.Step;
 import com.drewburr.rites.rite.step.WalkStep;
+import com.drewburr.rites.rite.step.WatchStep;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import java.util.ArrayList;
@@ -12,6 +15,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -19,6 +23,7 @@ import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.block.data.Lightable;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Villager;
@@ -64,13 +69,9 @@ public final class RiteLoader {
             offerings.put(point, offering);
         }
 
-        Capacity capacity = new Capacity(
-                config.getInt("capacity.helpers-per-extra-item", 2),
-                config.getInt("capacity.max-items", 3),
-                config.getDouble("capacity.extra-item-cost", 0.5));
         offerings.forEach((point, offering) -> {
-            if (capacity.cost(offering.amount(), capacity.maxItems()) > offering.item().getMaxStackSize()) {
-                throw new IllegalArgumentException("the " + point.label() + " offering won't fit in one stack at full capacity");
+            if (offering.amount() > offering.item().getMaxStackSize()) {
+                throw new IllegalArgumentException("the " + point.label() + " offering won't fit in one stack");
             }
         });
 
@@ -80,13 +81,28 @@ public final class RiteLoader {
             throw new IllegalArgumentException("a rite needs at least one step");
         }
 
+        Answer answer = answer(config.getString("answer", "lightning"));
+        boolean needsCandles = answer == Answer.CANDLES
+                || steps.stream().map(Supplier::get).anyMatch(step -> step instanceof KindleStep || step instanceof WatchStep);
+        if (needsCandles && !pedestals.stream().allMatch(material -> material.createBlockData() instanceof Lightable)) {
+            throw new IllegalArgumentException("the kindle and watch acts and the candles answer need pedestals that can be lit");
+        }
+
         return new Rite(id, config.getString("name", id), enchantment(config.getString("enchantment", "")),
                 new AltarShape(block(altar.getString("centre", "")), pedestals, block(altar.getString("base", "")), radius),
                 config.getStringList("conditions.begin").stream().map(Condition::parse).toList(),
                 config.getStringList("conditions.throughout").stream().map(Condition::parse).toList(),
-                offerings, capacity, List.copyOf(steps),
+                offerings, List.copyOf(steps), answer,
                 new Rite.Failure(config.getBoolean("failure.destroys-pedestal", true),
                         config.getDouble("failure.nitwit-wander-chance", 0.2)));
+    }
+
+    private static Answer answer(String name) {
+        try {
+            return Answer.valueOf(name.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("unknown answer: " + name);
+        }
     }
 
     private static Supplier<Step> step(Map<?, ?> config) {
@@ -97,6 +113,19 @@ public final class RiteLoader {
             case "walk" -> {
                 int laps = number(config, "laps", 3);
                 yield () -> new WalkStep(seconds, laps);
+            }
+            case "kindle" -> () -> new KindleStep(seconds);
+            case "watch" -> {
+                int watch = number(config, "watch", 40);
+                yield () -> new WatchStep(seconds, watch);
+            }
+            case "bow" -> {
+                int hold = number(config, "hold", 15);
+                int darkness = number(config, "darkness", 12);
+                if (hold >= seconds || darkness > 24) {
+                    throw new IllegalArgumentException("bow needs hold shorter than seconds, and darkness up to 24");
+                }
+                yield () -> new BowStep(seconds, hold, darkness);
             }
             case "gather" -> () -> new GatherStep(seconds);
             default -> throw new IllegalArgumentException("unknown act: " + act);
