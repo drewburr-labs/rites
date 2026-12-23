@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -27,6 +28,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class Relics implements Listener {
     private static final int GEAR = 0;
     private static final int OFFERING = 1;
+    /** Waits on a cauldron for the tithe to begin. */
+    private static final int GIFT = 2;
 
     private final JavaPlugin plugin;
     private final NamespacedKey kindKey;
@@ -34,6 +37,7 @@ public final class Relics implements Listener {
     private final NamespacedKey heldKey;
     private final Set<ItemDisplay> known = new HashSet<>();
     private RiteManager rites;
+    private Predicate<Block> holdsGifts = block -> true;
 
     public Relics(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -56,6 +60,21 @@ public final class Relics implements Listener {
 
     public ItemDisplay layOffering(Block pedestal, ItemStack item) {
         return place(pedestal, item, OFFERING, 1.35);
+    }
+
+    public ItemDisplay layGift(Block cauldron, ItemStack item) {
+        return place(cauldron, item, GIFT, 1.35);
+    }
+
+    /** The gift waiting here, or null. */
+    public ItemDisplay giftOn(Block cauldron) {
+        return known.stream().filter(display -> display.isValid() && kind(display) == GIFT && cauldron.equals(blockOf(display)))
+                .findFirst().orElse(null);
+    }
+
+    /** Gifts drop once this is no longer true of the block they wait on. */
+    public void keepGiftsWhere(Predicate<Block> condition) {
+        holdsGifts = condition;
     }
 
     private ItemDisplay place(Block block, ItemStack item, int kind, double height) {
@@ -138,9 +157,11 @@ public final class Relics implements Listener {
                 known.remove(display);
                 continue;
             }
-            boolean belongs = kind(display) == GEAR
-                    ? rites.rites().isEmpty() || rites.isCentre(blockOf(display).getType())
-                    : rites.isOffered(display);
+            boolean belongs = switch (kind(display)) {
+                case GEAR -> rites.rites().isEmpty() || rites.isCentre(blockOf(display).getType());
+                case GIFT -> holdsGifts.test(blockOf(display));
+                default -> rites.isOffered(display);
+            };
             if (!belongs) {
                 drop(display);
             }

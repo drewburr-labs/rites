@@ -99,6 +99,22 @@ public final class Fates implements Listener {
         save();
     }
 
+    /** Gives back the hearts someone lost. Returns whether they had lost any. */
+    public boolean forgive(Player player) {
+        Fate fate = fates.get(player.getUniqueId());
+        if (fate == null || fate.bereft <= 0) {
+            return false;
+        }
+        fate.bereft = 0;
+        restore(player);
+        tell(player, "Your heart is whole again.");
+        if (fate.isOver()) {
+            fates.remove(player.getUniqueId());
+        }
+        save();
+        return true;
+    }
+
     public int blessedSeconds(UUID id) {
         return fates.containsKey(id) ? fates.get(id).blessed : 0;
     }

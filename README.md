@@ -79,15 +79,15 @@ The larger the diamond, the longer the blessing and the worse the monsters. The 
 
 ### The rite
 
-1. At night, everyone steps inside without armor or shields, and one of you rings the bell.
-2. Put the offerings in the cauldrons in order: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 2 to 5 echo shards to the west. Larger diamonds take more.
+1. Put the offerings on the cauldrons: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 2 to 5 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
+2. At night, everyone steps inside without armor or shields, and one of you rings the bell. If everything is right, the bell takes the offerings and the rite begins. If not, it says why and nothing is lost.
 3. One cauldron glows, starting in the north. Everyone right-clicks it with a sword or an axe. Each cut lowers your maximum by a heart and a half until the end, and always costs at least half a heart.
 4. Kill everything that comes. Then the next cauldron glows.
 5. After the fourth wave, ring the bell.
 
 Nothing heals you during the rite. The monsters drop nothing, harm no blocks, and ignore everyone outside. A full moon adds five minutes and makes them tougher.
 
-You don't die in the rite. You fall, and someone can raise you by right-clicking you, which costs them a heart. If one person is still standing at the end, everyone is blessed, but if whoever rang the first bell is down, for half as long. Losing your connection counts as falling.
+You don't die in the rite. You fall, and someone can raise you by right-clicking you, which costs them a heart. If one person is still standing at the end, everyone is blessed, but if whoever rang the bell to begin is down, for half as long. Losing your connection counts as falling.
 
 The rite breaks if everyone is down, or if anyone leaves, wears armor, holds a shield, fights with anything but a sword or an axe, or takes too long. Everyone in it then loses half their hearts for half as long as the blessing would have lasted.
 
@@ -138,6 +138,7 @@ Conditions can be required at the opening bell (`begin`) or for the whole rite (
 | `/rites`: list the rites | `rites.about` | op |
 | `/rites about <rite>`: full instructions for a rite | `rites.about` | op |
 | `/rites book [rite]`: get a book that explains a rite step by step | `rites.book` | op |
+| `/rites forgive [players]`: give back hearts lost to a broken Tithe | `rites.forgive` | op |
 | `/rites reload`: reload the configuration | `rites.reload` | op |
 
 ## Building

@@ -34,7 +34,7 @@ public record Tithe(
     /** @param leader comes with the last wave, or null */
     public record Size(int index, int radius, int people, int minutes, List<Map<EntityType, Integer>> waves, EntityType leader) {}
 
-    public record Seconds(int offer, int cut, int wave, int close) {}
+    public record Seconds(int cut, int wave, int close) {}
 
     public record FullMoon(int minutes, double health) {}
 
@@ -53,10 +53,11 @@ public record Tithe(
         sizes.forEach(size -> lines.add(size.radius() + " blocks to each point (" + DiamondAltar.floor(size.radius()).size()
                 + " floor blocks): up to " + size.people() + " people, " + size.minutes() + " minutes"));
         conditions.forEach(condition -> lines.add("To begin: " + condition.spec()));
-        lines.add("Everyone inside at the opening bell takes part. No armor or shields, only swords and axes");
-        lines.add("Offer, in order, " + offerings.entrySet().stream().map(offering -> offering.getKey().label() + " "
+        lines.add("Everyone inside when the bell is rung takes part. No armor or shields, only swords and axes");
+        lines.add("Before the bell, right-click each cauldron with its gift: " + offerings.entrySet().stream().map(offering -> offering.getKey().label() + " "
                 + offering.getValue().amounts().stream().map(String::valueOf).collect(Collectors.joining("/")) + " "
-                + offering.getValue().item().getKey().getKey()).collect(Collectors.joining(", ")) + " (" + seconds.offer() + "s each)");
+                + offering.getValue().item().getKey().getKey()).collect(Collectors.joining(", "))
+                + ". The bell takes them. Until then, an empty hand takes one back");
         lines.add("Four times: everyone clicks the glowing cauldron with their weapon, then kills the wave that comes");
         lines.add("Right-click someone who is down to raise them for a heart");
         lines.add("Ring the bell");
@@ -78,11 +79,12 @@ public record Tithe(
         pages.add(RiteBook.page("Before you begin", "Needed at the first bell:\n\n"
                 + conditions.stream().map(condition -> "- " + condition.words()).collect(Collectors.joining("\n"))
                 + "\n\nTake off all armor. Bring no shield, and only a sword or an axe."));
-        pages.add(RiteBook.page("To begin", "Everyone steps inside. One of you rings the Bell.\n\nFrom then on, nobody may join or leave."));
-        pages.add(RiteBook.page("The offerings", "In the Cauldrons, in this order, more for a larger floor:\n"
+        pages.add(RiteBook.page("The offerings", "Use them on the Cauldrons, more for a larger floor:\n"
                 + offerings.entrySet().stream().map(offering -> Character.toUpperCase(offering.getKey().label().charAt(0))
                         + offering.getKey().label().substring(1) + ": " + range(offering.getValue().amounts()) + " "
                         + RiteBook.name(offering.getValue().item())).collect(Collectors.joining("\n"))));
+        pages.add(RiteBook.page("To begin", "With all four in place, step inside and ring the Bell. It takes them.\n\nThen nobody may join or"
+                + " leave.\n\nBefore that, a bare hand takes one back."));
         pages.add(RiteBook.page("The cuts", "A Cauldron glows. Everyone uses their weapon on it once.\n\nA cut lowers your hearts"
                 + " until the end. Nothing heals you.\n\nThen they come."));
         pages.add(RiteBook.page("The waves", "Kill them all and the next Cauldron glows.\n\nFour cuts, four waves, each worse."
@@ -91,8 +93,8 @@ public record Tithe(
                 + "\n\nIf all fall, it breaks."));
         pages.add(RiteBook.page("The answer", "If one still stands, all are blessed.\n\nIf whoever began it is down, for half as long."
                 + "\n\nDying ends the blessing."));
-        pages.add(RiteBook.page("If it breaks", "You all lose hearts for a while.\n\nAn outsider who meddles breaks it, and pays"
-                + " twice as long. Just watching from outside is safe."));
+        pages.add(RiteBook.page("If it breaks", "The offerings are gone, and you all lose hearts for a while.\n\nAn outsider who meddles breaks it, and pays"
+                + " twice as long. Watching is safe."));
         return RiteBook.bind(name, pages);
     }
 

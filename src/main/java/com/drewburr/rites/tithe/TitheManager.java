@@ -1,6 +1,8 @@
 package com.drewburr.rites.tithe;
 
 import com.drewburr.rites.rite.AltarShape;
+import com.drewburr.rites.rite.Point;
+import com.drewburr.rites.rite.Relics;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,9 +15,11 @@ import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -49,6 +53,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.projectiles.ProjectileSource;
 
@@ -61,18 +66,27 @@ public final class TitheManager implements Listener {
 
     private record Revenge(UUID target, int until) {}
 
+    private record Click(Block block, int tick) {}
+
+    /** Where a cauldron belongs. */
+    private record Place(Block centre, Tithe.Size size, Point point) {}
+
     private final JavaPlugin plugin;
     private final Fates fates;
+    private final Relics relics;
     private final NamespacedKey cutKey;
     private final NamespacedKey downKey;
     private final Map<Block, TitheSession> sessions = new HashMap<>();
     private final Map<Mob, Revenge> avengers = new HashMap<>();
     private final Map<UUID, Integer> bellClicks = new HashMap<>();
+    private final Map<UUID, Click> giftClicks = new HashMap<>();
     private Tithe tithe;
 
-    public TitheManager(JavaPlugin plugin, Fates fates) {
+    public TitheManager(JavaPlugin plugin, Fates fates, Relics relics) {
         this.plugin = plugin;
         this.fates = fates;
+        this.relics = relics;
+        relics.keepGiftsWhere(block -> tithe != null && DiamondAltar.isCauldron(block));
         this.cutKey = new NamespacedKey(plugin, "tithe_cut");
         this.downKey = new NamespacedKey(plugin, "tithe_down");
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1, TitheSession.PERIOD);
@@ -237,10 +251,136 @@ public final class TitheManager implements Listener {
                 problem = found;
             }
         }
+        if (problem == null) {
+            problem = findMisplaced(centre);
+        }
         if (problem != null) {
             whisper(player, problem);
         }
         return null;
+    }
+
+    /** Notices cauldrons at a distance that is none of the sizes. */
+    private String findMisplaced(Block centre) {
+        int furthest = tithe.sizes().stream().mapToInt(Tithe.Size::radius).max().orElse(0) + 2;
+        for (int distance = 2; distance <= furthest; distance++) {
+            for (Point point : Point.values()) {
+                if (DiamondAltar.isCauldron(point.from(centre, distance))) {
+                    List<String> sizes = tithe.sizes().stream().map(size -> String.valueOf(size.radius())).toList();
+                    return "The " + point.label() + " cauldron is " + distance + " blocks from the centre. It belongs at "
+                            + (sizes.size() == 1 ? sizes.getFirst()
+                                    : String.join(", ", sizes.subList(0, sizes.size() - 1)) + " or " + sizes.getLast()) + ".";
+                }
+            }
+        }
+        return null;
+    }
+
+    // Gifts, before the bell
+
+    /** The altar this cauldron is part of, the largest if it could be several, or null. */
+    private Place findPlace(Block cauldron) {
+        if (tithe == null || !DiamondAltar.isCauldron(cauldron)) {
+            return null;
+        }
+        Place place = null;
+        for (Tithe.Size size : tithe.sizes()) {
+            for (Point point : Point.values()) {
+                Block centre = point.from(cauldron, -size.radius());
+                if (centre.getType() == tithe.altar().centre() && (place == null || size.radius() > place.size().radius())) {
+                    place = new Place(centre, size, point);
+                }
+            }
+        }
+        return place;
+    }
+
+    private boolean isOffering(ItemStack item) {
+        return tithe.offerings().values().stream().anyMatch(offering -> offering.item() == item.getType());
+    }
+
+    /** Lays a gift on a cauldron at rest, or takes it back. Returns whether the click was used. */
+    private boolean onRestingCauldron(Player player, Block cauldron, boolean mainHand) {
+        Place place = findPlace(cauldron);
+        if (place == null) {
+            return false;
+        }
+        ItemStack held = player.getInventory().getItemInMainHand();
+        ItemDisplay gift = relics.giftOn(cauldron);
+        // Laying a gift can empty the hand, so without this a held button would take it straight back.
+        int now = plugin.getServer().getCurrentTick();
+        Click last = giftClicks.get(player.getUniqueId());
+        if (last != null && last.block().equals(cauldron) && now - last.tick() < HELD_CLICK_TICKS) {
+            giftClicks.put(player.getUniqueId(), new Click(cauldron, now));
+            return true;
+        }
+        if (!mainHand) {
+            // Whatever is in the other hand would be placed instead.
+            return gift != null || isOffering(held);
+        }
+        if (gift != null) {
+            if (!held.isEmpty()) {
+                whisper(player, "The " + place.point().label() + " has its gift.");
+                return true;
+            }
+            relics.giveBack(gift, player);
+            cauldron.getWorld().playSound(cauldron.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1, 0.8f);
+        } else if (held.isEmpty() || !isOffering(held)) {
+            // Just a cauldron, as far as this item is concerned.
+            return false;
+        } else {
+            Tithe.Offering wanted = tithe.offerings().get(place.point());
+            int amount = wanted.amounts().get(place.size().index());
+            String problem = tithe.altar().findProblem(place.centre(), place.size().radius());
+            if (problem != null) {
+                whisper(player, problem);
+                return true;
+            }
+            if (held.getType() != wanted.item()) {
+                whisper(player, "That gift belongs elsewhere.");
+                return true;
+            }
+            if (held.getAmount() < amount) {
+                whisper(player, "It is not enough. The " + place.point().label() + " wants " + amount + ".");
+                return true;
+            }
+            relics.layGift(cauldron, held.asQuantity(amount));
+            player.getInventory().setItemInMainHand(held.getAmount() == amount ? null : held.asQuantity(held.getAmount() - amount));
+            cauldron.getWorld().playSound(cauldron.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.5f, 0.8f);
+            if (findMissingGift(place.centre(), place.size()) == null) {
+                whisper(player, "All is given. The bell will take it.");
+            }
+        }
+        giftClicks.put(player.getUniqueId(), new Click(cauldron, now));
+        return true;
+    }
+
+    /** Says which gift is missing, or null if all four are there. */
+    private String findMissingGift(Block centre, Tithe.Size size) {
+        for (Point point : Point.values()) {
+            ItemDisplay gift = relics.giftOn(point.from(centre, size.radius()));
+            if (gift == null) {
+                return "The " + point.label() + " waits for its gift.";
+            }
+            // Laid before the settings changed, perhaps.
+            Tithe.Offering wanted = tithe.offerings().get(point);
+            ItemStack given = gift.getItemStack();
+            if (given.getType() != wanted.item() || given.getAmount() != wanted.amounts().get(size.index())) {
+                return "The " + point.label() + " gift is wrong. Take it back.";
+            }
+        }
+        return null;
+    }
+
+    /** Takes the gifts off the altar for good. */
+    private List<ItemStack> takeGifts(Block centre, Tithe.Size size) {
+        List<ItemStack> gifts = new ArrayList<>();
+        for (Point point : Point.values()) {
+            ItemDisplay gift = relics.giftOn(point.from(centre, size.radius()));
+            gifts.add(gift.getItemStack());
+            relics.remove(gift);
+        }
+        return gifts;
     }
 
     private void open(Player caller, Block centre, Tithe.Size size) {
@@ -262,12 +402,18 @@ public final class TitheManager implements Listener {
             inside.forEach(player -> whisper(player, "There is only room for " + size.people() + "."));
             return;
         }
+        String missing = findMissingGift(centre, size);
+        if (missing != null) {
+            whisper(caller, missing);
+            return;
+        }
         if (centre.getWorld().getDifficulty() == Difficulty.PEACEFUL
                 || !tithe.conditions().stream().allMatch(condition -> condition.isMet(centre, tithe.shape(size)))) {
             whisper(caller, "The ritual is not ready.");
             return;
         }
-        TitheSession session = new TitheSession(this, tithe, size, centre, caller, inside);
+        // Nothing is lost until here, where everything needed to begin is known to be right.
+        TitheSession session = new TitheSession(this, tithe, size, centre, caller, inside, takeGifts(centre, size));
         sessions.put(centre, session);
         session.open();
     }
@@ -299,7 +445,7 @@ public final class TitheManager implements Listener {
             return;
         }
         for (TitheSession session : active()) {
-            var point = session.pointAt(block);
+            Point point = session.pointAt(block);
             if (point == null && !block.equals(session.centre())) {
                 continue;
             }
@@ -311,6 +457,9 @@ public final class TitheManager implements Listener {
                 session.onCauldron(giver, point);
             }
             return;
+        }
+        if (onRestingCauldron(player, block, event.getHand() == EquipmentSlot.HAND)) {
+            event.setCancelled(true);
         }
     }
 
@@ -530,6 +679,7 @@ public final class TitheManager implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent event) {
         bellClicks.remove(event.getPlayer().getUniqueId());
+        giftClicks.remove(event.getPlayer().getUniqueId());
         TitheSession session = sessionOf(event.getPlayer());
         if (session != null) {
             session.onQuit(session.giver(event.getPlayer()));

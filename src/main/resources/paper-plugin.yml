@@ -16,3 +16,6 @@ permissions:
   rites.reload:
     description: Reload the configuration with /rites reload
     default: op
+  rites.forgive:
+    description: Give back hearts lost to a broken rite with /rites forgive
+    default: op

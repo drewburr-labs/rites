@@ -65,7 +65,7 @@ public final class TitheLoader {
                 new DiamondAltar(block(config.getString("altar.centre", "")), block(config.getString("altar.base", ""))),
                 config.getStringList("conditions").stream().map(Condition::parse).toList(),
                 offerings, List.copyOf(sizes), cut, least,
-                new Tithe.Seconds(seconds(config, "offer", 30), seconds(config, "cut", 60),
+                new Tithe.Seconds(seconds(config, "cut", 60),
                         seconds(config, "wave", 180), seconds(config, "close", 60)),
                 new Tithe.FullMoon(Math.max(0, config.getInt("full-moon.minutes", 5)),
                         Math.clamp(config.getDouble("full-moon.health", 1.5), 0.1, 10)),

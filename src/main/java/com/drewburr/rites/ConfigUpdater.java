@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 4;
+    private static final int LATEST = 5;
 
     private ConfigUpdater() {}
 
@@ -29,6 +29,12 @@ final class ConfigUpdater {
         }
         if (version < 4 && !config.contains("tithe", true)) {
             copy(defaults, config, "tithe");
+        }
+        // Gifts are laid before the bell now, with all the time in the world.
+        if (config.contains("tithe.seconds.offer", true)) {
+            config.set("tithe.seconds.offer", null);
+            config.setComments("tithe.seconds", defaults.getComments("tithe.seconds"));
+            config.setComments("tithe.offerings", defaults.getComments("tithe.offerings"));
         }
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));

@@ -5,7 +5,10 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
+import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -20,7 +23,8 @@ final class RitesCommand {
                 Commands.literal("rites")
                         .requires(source -> source.getSender().hasPermission("rites.about")
                                 || source.getSender().hasPermission("rites.book")
-                                || source.getSender().hasPermission("rites.reload"))
+                                || source.getSender().hasPermission("rites.reload")
+                                || source.getSender().hasPermission("rites.forgive"))
                         .executes(context -> list(plugin, context.getSource().getSender()))
                         .then(Commands.literal("reload")
                                 .requires(source -> source.getSender().hasPermission("rites.reload"))
@@ -30,6 +34,20 @@ final class RitesCommand {
                                             Component.text("Loaded " + plugin.guides().size() + " rite(s).", NamedTextColor.GREEN));
                                     return Command.SINGLE_SUCCESS;
                                 }))
+                        .then(Commands.literal("forgive")
+                                .requires(source -> source.getSender().hasPermission("rites.forgive"))
+                                .executes(context -> {
+                                    if (context.getSource().getExecutor() instanceof Player player) {
+                                        return forgive(plugin, context.getSource().getSender(), List.of(player));
+                                    }
+                                    context.getSource().getSender().sendMessage(
+                                            Component.text("Say who: /rites forgive <players>", NamedTextColor.RED));
+                                    return 0;
+                                })
+                                .then(Commands.argument("players", ArgumentTypes.players())
+                                        .executes(context -> forgive(plugin, context.getSource().getSender(),
+                                                context.getArgument("players", PlayerSelectorArgumentResolver.class)
+                                                        .resolve(context.getSource())))))
                         .then(Commands.literal("about")
                                 .requires(source -> source.getSender().hasPermission("rites.about"))
                                 .executes(context -> list(plugin, context.getSource().getSender()))
@@ -72,6 +90,17 @@ final class RitesCommand {
                                                 plugin.guides().get(StringArgumentType.getString(context, "rite"))))))
                         .build(),
                 "Rites administration"));
+    }
+
+    private static int forgive(RitesPlugin plugin, CommandSender sender, List<Player> players) {
+        int forgiven = 0;
+        for (Player player : players) {
+            boolean hadLost = plugin.fates().forgive(player);
+            forgiven += hadLost ? 1 : 0;
+            sender.sendMessage(Component.text(player.getName() + (hadLost ? " has their hearts back." : " has lost no hearts."),
+                    hadLost ? NamedTextColor.GREEN : NamedTextColor.GRAY));
+        }
+        return forgiven;
     }
 
     private static int giveBook(CommandSourceStack source, Guide rite) {

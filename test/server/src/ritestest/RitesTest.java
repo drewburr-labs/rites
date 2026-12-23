@@ -163,7 +163,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("tithe: armor breaks it", () -> titheBreaks("Ann is hiding behind armor.", () -> ann.bukkit.getInventory().setHelmet(new ItemStack(Material.IRON_HELMET))));
                 fresh("tithe: only swords and axes", this::titheWeapons);
                 fresh("tithe: a wave left alive breaks it", this::titheTimeout);
-                fresh("tithe: a wrong gift breaks it", this::titheWrongGift);
+                fresh("tithe: gifts are laid before the bell, and nothing is lost until then", this::titheGifts);
+                fresh("tithe: cauldrons at the wrong distance are explained", this::titheDistance);
+                fresh("tithe: lost hearts can be forgiven", this::titheForgive);
                 fresh("tithe: monsters hunt those inside", this::titheHunt);
                 fresh("tithe: a full moon makes it longer and harder", this::titheFullMoon);
                 fresh("tithe: an idle outsider only harms themself", this::titheIdleOutsider);
@@ -1244,7 +1246,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 4") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 5") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 5, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
             for (String item : List.of("golden_carrot", "diamond")) {
@@ -1338,9 +1340,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
     /** Opens a small tithe with Ann and whoever is inside, up to the first cut. */
     private void openTithe() throws Exception {
         diamond(4);
-        bell(ann);
         giveLives(ann, 4, new int[] {1, 4, 1, 2});
+        check(displays() == 4, "four gifts should wait, got " + displays());
         pause(10);
+        bell(ann);
+        check(displays() == 0, "the bell should take the gifts, left: " + displays());
     }
 
     private void bleed(FakePlayer giver, int point, int radius) throws Exception {
@@ -1450,8 +1454,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void titheLargest() throws Exception {
         diamond(10);
-        bell(ann);
         giveLives(ann, 10, new int[] {1, 10, 4, 5});
+        bell(ann);
         int[] waves = {8, 11, 13, 16};
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, 10);
@@ -1471,14 +1475,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(10);
         click(ann, centre.getRelative(1, 0, 1));
         whispered(message);
-        hand(ann, new ItemStack(Material.TOTEM_OF_UNDYING));
-        click(ann, cauldron(0, 4));
-        check(held(ann).getType() == Material.TOTEM_OF_UNDYING, "it should not have begun");
-        hand(ann, null);
+        check(displays() == 4 && bereft(ann) == 0, "refusing should cost nothing, gifts: " + displays());
     }
 
     private void titheRefusals() throws Exception {
         diamond(4);
+        giveLives(ann, 4, new int[] {1, 4, 1, 2});
+        hand(ann, null);
         sync(() -> {
             centre.getRelative(2, -1, 1).setType(Material.DIRT);
             return null;
@@ -1709,15 +1712,96 @@ public final class RitesTest extends JavaPlugin implements Listener {
         titheFailed("The moment has passed.", 15 * 60 / 2);
     }
 
-    private void titheWrongGift() throws Exception {
+    private void titheGifts() throws Exception {
         diamond(4);
-        bell(ann);
-        hand(ann, new ItemStack(Material.DIRT, 3));
-        click(ann, cauldron(0, 4));
-        check(held(ann).getAmount() == 3, "dirt should be refused");
         hand(ann, new ItemStack(Material.GHAST_TEAR, 8));
+        forget();
+        click(ann, cauldron(0, 4));
+        whispered("That gift belongs elsewhere.");
+        hand(ann, new ItemStack(Material.GHAST_TEAR, 3));
         click(ann, cauldron(1, 4));
-        titheFailed("The gift was wrong.", 15 * 60 / 2);
+        whispered("It is not enough. The east wants 4.");
+        check(held(ann).getAmount() == 3 && displays() == 0, "nothing should be taken");
+        stand(ann, 0, 2);
+        // In any order, and with the button held down so long that it would take the gift back.
+        hand(ann, new ItemStack(Material.WITHER_SKELETON_SKULL));
+        for (int i = 0; i < 6; i++) {
+            sync(() -> {
+                ann.clickLikeAClient(cauldron(2, 4));
+                return null;
+            });
+            pause(4);
+        }
+        check(displays() == 1 && held(ann).isEmpty(), "a held button should lay the skull once");
+        check(sync(() -> cauldron(2, 4).getRelative(0, 0, -1).getType().isAir()), "the skull should not be placed as a block");
+        pause(10);
+        click(ann, cauldron(2, 4));
+        check(displays() == 0 && held(ann).getType() == Material.WITHER_SKELETON_SKULL, "an empty hand should take it back");
+        pause(10);
+        click(ann, cauldron(2, 4));
+        forget();
+        click(ann, centre.getRelative(1, 0, 1));
+        whispered("The north waits for its gift.");
+        check(displays() == 1 && bereft(ann) == 0, "ringing early should cost nothing");
+        sync(() -> {
+            rites.reload();
+            return null;
+        });
+        pause(50);
+        check(displays() == 1, "gifts should wait through a reload");
+        sync(() -> {
+            cauldron(2, 4).setType(Material.AIR);
+            return null;
+        });
+        pause(50);
+        check(displays() == 0 && dropped(Material.WITHER_SKELETON_SKULL) + count(Material.WITHER_SKELETON_SKULL) == 1, "breaking the cauldron should drop the gift");
+    }
+
+    private void titheDistance() throws Exception {
+        sync(() -> {
+            clearDiamond();
+            centre.setType(Material.CRYING_OBSIDIAN);
+            centre.getRelative(1, 0, 1).setType(Material.BELL);
+            for (int i = 0; i < 4; i++) {
+                cauldron(i, 5).setType(Material.CAULDRON);
+            }
+            return null;
+        });
+        forget();
+        click(ann, centre.getRelative(1, 0, 1));
+        whispered("The north cauldron is 5 blocks from the centre. It belongs at 4, 6, 8 or 10.");
+    }
+
+    private void titheForgive() throws Exception {
+        titheBreaks("Ann is hiding behind armor.", () -> ann.bukkit.getInventory().setHelmet(new ItemStack(Material.IRON_HELMET)));
+        check(!sync(() -> Bukkit.dispatchCommand(ann.bukkit, "rites forgive")) || bereft(ann) > 0, "players can't forgive themselves");
+        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites forgive Ann"));
+        check(bereft(ann) == 0, "the loss should be gone");
+        about(most(ann), 20, "her hearts should be back");
+        told(ann, "Your heart is whole again.");
+
+        // Everyone at once, and an operator without naming anyone.
+        FakePlayer ben = join("Ben");
+        for (String command : List.of("rites forgive @a", "rites forgive @a[name=Ann]", "rites forgive")) {
+            reset(true);
+            ben = join("Ben");
+            stand(ben, 0, -7);
+            openTithe();
+            FakePlayer meddler = ben;
+            sync(() -> {
+                ann.bukkit.damage(1, meddler.bukkit);
+                return null;
+            });
+            check(bereft(ann) > 0 && bereft(ben) > 0, "both should have lost hearts");
+            sync(() -> {
+                ann.bukkit.setOp(true);
+                Bukkit.dispatchCommand(ann.bukkit, command);
+                ann.bukkit.setOp(false);
+                return null;
+            });
+            check(bereft(ann) == 0, "/" + command + " should forgive Ann");
+            check((bereft(ben) == 0) == command.endsWith("@a"), "/" + command + " and Ben: " + bereft(ben));
+        }
     }
 
     private void titheHunt() throws Exception {
@@ -1742,8 +1826,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
             world.setFullTime(14000);
             return null;
         });
-        bell(ann);
         giveLives(ann, 4, new int[] {1, 4, 1, 2});
+        bell(ann);
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, 4);
             calm();
@@ -1900,17 +1984,18 @@ public final class RitesTest extends JavaPlugin implements Listener {
     }
 
     private void titheReload() throws Exception {
-        diamond(4);
-        bell(ann);
-        hand(ann, new ItemStack(Material.TOTEM_OF_UNDYING));
-        click(ann, cauldron(0, 4));
-        pause(2);
+        openTithe();
+        bleed(ann, 0, 4);
+        calm();
         sync(() -> {
             rites.reload();
             return null;
         });
-        check(dropped(Material.TOTEM_OF_UNDYING) + count(Material.TOTEM_OF_UNDYING) == 1, "the totem should come back");
-        check(bereft(ann) == 0, "nobody should be punished");
+        for (Material life : LIVES) {
+            check(dropped(life) + count(life) > 0, life + " should come back");
+        }
+        check(bereft(ann) == 0 && sync(this::monsters).isEmpty(), "nobody should be punished");
+        about(most(ann), 20, "her hearts should be back");
     }
 
     private void beforeRestart() throws Exception {

@@ -4,7 +4,6 @@ import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.RiteBook;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,7 +32,6 @@ import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
@@ -57,7 +55,7 @@ public final class TitheSession {
     private static final int DEADLY = 5;
     private static final int QUIET = 40;
 
-    private enum Act { OFFER, CUT, WAVE, CLOSE }
+    private enum Act { CUT, WAVE, CLOSE }
 
     private final TitheManager manager;
     private final Tithe tithe;
@@ -68,25 +66,26 @@ public final class TitheSession {
     private final Map<UUID, Giver> givers = new LinkedHashMap<>();
     private final Map<UUID, Integer> trespassers = new HashMap<>();
     private final Map<Player, Integer> quietUntil = new HashMap<>();
-    private final Map<Point, ItemDisplay> offered = new EnumMap<>(Point.class);
+    private final List<ItemStack> gifts;
     private final List<BlockDisplay> blood = new ArrayList<>();
     private final List<Mob> monsters = new ArrayList<>();
     private final BossBar bar;
     private BlockDisplay glow;
 
-    private Act act = Act.OFFER;
+    private Act act = Act.CUT;
     /** Which cauldron this is about, from 0. */
     private int index;
     private int ticks;
     private int actTicks;
     private boolean over;
 
-    TitheSession(TitheManager manager, Tithe tithe, Tithe.Size size, Block centre, Player caller, List<Player> players) {
+    TitheSession(TitheManager manager, Tithe tithe, Tithe.Size size, Block centre, Player caller, List<Player> players, List<ItemStack> gifts) {
         this.manager = manager;
         this.tithe = tithe;
         this.size = size;
         this.centre = centre;
         this.caller = caller.getUniqueId();
+        this.gifts = gifts;
         this.fullMoon = centre.getWorld().getMoonPhase() == io.papermc.paper.world.MoonPhase.FULL_MOON;
         players.forEach(player -> givers.put(player.getUniqueId(), new Giver(player, manager.cutKey(), manager.downKey())));
         this.bar = BossBar.bossBar(Component.text(tithe.name(), NamedTextColor.DARK_RED), 1, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
@@ -97,8 +96,13 @@ public final class TitheSession {
             player.showBossBar(bar);
             say(player, "The circle is closed. Nobody may join, and nobody may leave.", NamedTextColor.GRAY);
         }
+        for (Point point : Point.values()) {
+            Location flame = cauldron(point).getLocation().add(0.5, 1.2, 0.5);
+            flame.getWorld().spawnParticle(Particle.FLAME, flame, 30, 0.2, 0.2, 0.2, 0.05);
+        }
         glow(point());
         sound(Sound.ENTITY_WARDEN_HEARTBEAT, 0.7f);
+        hintAll();
     }
 
     // What the manager needs to know
@@ -154,7 +158,6 @@ public final class TitheSession {
     void onCauldron(Giver giver, Point clicked) {
         ItemStack held = giver.player.getInventory().getItemInMainHand();
         switch (act) {
-            case OFFER -> offer(giver, clicked, held);
             case CUT -> {
                 if (clicked != point()) {
                     whisper(giver.player, "Not this one.");
@@ -169,49 +172,6 @@ public final class TitheSession {
             case WAVE -> whisper(giver.player, "They are not dead yet.");
             case CLOSE -> whisper(giver.player, "Ring the bell.");
         }
-    }
-
-    private void offer(Giver giver, Point clicked, ItemStack held) {
-        if (held.isEmpty()) {
-            return;
-        }
-        boolean isGift = tithe.offerings().values().stream().anyMatch(offering -> offering.item() == held.getType());
-        if (!isGift) {
-            whisper(giver.player, "That is no gift for this rite.");
-            return;
-        }
-        if (clicked.ordinal() < index && held.getType() == tithe.offerings().get(clicked).item()) {
-            // Clients repeat a click while the button is held, so the same gift twice is no mistake.
-            return;
-        }
-        Tithe.Offering offering = tithe.offerings().get(point());
-        if (clicked != point() || held.getType() != offering.item()) {
-            fail("The gift was wrong.", null);
-            return;
-        }
-        int amount = offering.amounts().get(size.index());
-        if (held.getAmount() < amount) {
-            whisper(giver.player, "It is not enough. The " + point().label() + " wants " + amount + ".");
-            return;
-        }
-        Location place = cauldron(clicked).getLocation().add(0.5, 1.35, 0.5);
-        offered.put(clicked, place.getWorld().spawn(place, ItemDisplay.class, display -> {
-            display.setItemStack(held.asQuantity(amount));
-            display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
-            display.setPersistent(false);
-        }));
-        giver.player.getInventory().setItemInMainHand(held.getAmount() == amount ? null : held.asQuantity(held.getAmount() - amount));
-        sound(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.6f + 0.1f * index);
-        index++;
-        actTicks = 0;
-        if (index == Point.values().length) {
-            index = 0;
-            act = Act.CUT;
-            offered.values().forEach(Entity::remove);
-            offered.clear();
-        }
-        glow(point());
-        hintAll();
     }
 
     static boolean isBlade(Material material) {
@@ -388,7 +348,7 @@ public final class TitheSession {
         }
         helper.player.setHealth(helper.player.getHealth() - cost);
         helper.player.playHurtAnimation(0);
-        fallen.rise(act == Act.OFFER ? 0 : index + 1, tithe.cut());
+        fallen.rise(index + 1, tithe.cut());
         Location heart = fallen.player.getLocation().add(0, 1, 0);
         heart.getWorld().spawnParticle(Particle.HEART, heart, 6, 0.4, 0.4, 0.4);
         sound(Sound.BLOCK_BEACON_POWER_SELECT, 1.2f);
@@ -466,7 +426,6 @@ public final class TitheSession {
 
     private int limit() {
         return 20 * switch (act) {
-            case OFFER -> tithe.seconds().offer();
             case CUT -> tithe.seconds().cut();
             case WAVE -> tithe.seconds().wave();
             case CLOSE -> tithe.seconds().close();
@@ -475,7 +434,6 @@ public final class TitheSession {
 
     private String title() {
         return switch (act) {
-            case OFFER -> tithe.name();
             case CUT -> tithe.name() + ": cut " + (index + 1) + " of 4";
             case WAVE -> tithe.name() + ": wave " + (index + 1) + " of 4, " + monsters.size() + " left";
             case CLOSE -> tithe.name() + ": the bell";
@@ -627,7 +585,7 @@ public final class TitheSession {
 
     /** A red line around the floor that thickens with every cut. */
     private void drawEdge() {
-        int given = act == Act.OFFER ? 0 : act == Act.CUT ? index : index + 1;
+        int given = act == Act.CUT ? index : index + 1;
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(180 + 15 * given, 0, 0), 0.8f + 0.3f * given);
         double reach = size.radius() + 0.5;
         Location middle = centre.getLocation().add(0.5, 0.15, 0.5);
@@ -653,7 +611,6 @@ public final class TitheSession {
         }
         String label = point().label();
         manager.whisper(giver.player, giver.down ? "You are down." : switch (act) {
-            case OFFER -> "The " + label + " waits for its gift.";
             case CUT -> giver.cuts > index ? "Others have yet to give." : "The " + label + " wants your blood.";
             case WAVE -> "Take their lives.";
             case CLOSE -> "End it as it began.";
@@ -722,7 +679,8 @@ public final class TitheSession {
         if (over) {
             return;
         }
-        offered.values().forEach(display -> display.getWorld().dropItem(display.getLocation(), display.getItemStack()));
+        // Nobody in the rite is to blame, so the gifts come back even though they were taken.
+        gifts.forEach(gift -> centre.getWorld().dropItem(centre.getLocation().add(0.5, 1.2, 0.5), gift));
         close();
         monsters.forEach(Entity::remove);
         monsters.clear();
@@ -732,8 +690,6 @@ public final class TitheSession {
         over = true;
         online().forEach(player -> player.hideBossBar(bar));
         givers.values().forEach(Giver::release);
-        offered.values().forEach(Entity::remove);
-        offered.clear();
         blood.forEach(Entity::remove);
         blood.clear();
         glow(null);

@@ -26,7 +26,7 @@ public final class RitesPlugin extends JavaPlugin {
         Relics relics = new Relics(this);
         rites = new RiteManager(this, relics);
         fates = new Fates(this);
-        tithes = new TitheManager(this, fates);
+        tithes = new TitheManager(this, fates, relics);
         magnet = new MagnetTask(this);
         load();
         relics.start(rites);
