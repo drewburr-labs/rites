@@ -2,6 +2,8 @@ package com.drewburr.rites;
 
 import com.drewburr.rites.enchant.MagnetTask;
 import com.drewburr.rites.enchant.NightSightTask;
+import com.drewburr.rites.page.PageLoader;
+import com.drewburr.rites.page.ReadingManager;
 import com.drewburr.rites.rite.Guide;
 import com.drewburr.rites.rite.Relics;
 import com.drewburr.rites.rite.Rite;
@@ -18,6 +20,7 @@ public final class RitesPlugin extends JavaPlugin {
     private RiteManager rites;
     private TitheManager tithes;
     private Fates fates;
+    private ReadingManager readings;
     private MagnetTask magnet;
 
     @Override
@@ -27,6 +30,7 @@ public final class RitesPlugin extends JavaPlugin {
         rites = new RiteManager(this, relics);
         fates = new Fates(this);
         tithes = new TitheManager(this, fates, relics);
+        readings = new ReadingManager(this, relics, this::guides);
         magnet = new MagnetTask(this);
         load();
         relics.start(rites);
@@ -34,6 +38,7 @@ public final class RitesPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(rites, this);
         getServer().getPluginManager().registerEvents(tithes, this);
         getServer().getPluginManager().registerEvents(fates, this);
+        getServer().getPluginManager().registerEvents(readings, this);
         magnet.runTaskTimer(this, 1, MagnetTask.PERIOD);
         new NightSightTask(this).runTaskTimer(this, 1, NightSightTask.PERIOD);
         RitesCommand.register(this);
@@ -47,6 +52,9 @@ public final class RitesPlugin extends JavaPlugin {
         if (tithes != null) {
             tithes.cancelAll();
         }
+        if (readings != null) {
+            readings.cancelAll();
+        }
         if (fates != null) {
             fates.close();
         }
@@ -55,6 +63,7 @@ public final class RitesPlugin extends JavaPlugin {
     public void reload() {
         rites.cancelAll();
         tithes.cancelAll();
+        readings.cancelAll();
         reloadConfig();
         load();
     }
@@ -65,6 +74,10 @@ public final class RitesPlugin extends JavaPlugin {
 
     public Fates fates() {
         return fates;
+    }
+
+    public ReadingManager readings() {
+        return readings;
     }
 
     /** Everything a player can read about: the rites, and the tithe if it is configured. */
@@ -83,6 +96,7 @@ public final class RitesPlugin extends JavaPlugin {
         }
         rites.setRites(RiteLoader.load(getConfig().getConfigurationSection("rites"), getSLF4JLogger()));
         tithes.setTithe(TitheLoader.load(getConfig().getConfigurationSection("tithe"), getSLF4JLogger()));
+        readings.setPages(PageLoader.load(getConfig().getConfigurationSection("pages"), getSLF4JLogger()));
         fates.configure(tithes.tithe());
         magnet.configure(getConfig());
     }

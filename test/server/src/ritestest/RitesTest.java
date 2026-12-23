@@ -115,6 +115,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("breaking the floor breaks the rite", this::brokenFloor);
                 fresh("commands list the rites", this::commands);
                 fresh("the book explains the rite", this::book);
+                fresh("pages: hidden in chests", this::pagesInChests);
+                fresh("pages: a reading turns one into its book", this::pageRead);
+                fresh("pages: mistakes cost the quill and not the page", this::pageMistakes);
+                fresh("pages: when it refuses", this::pageRefusals);
                 fresh("solo rite", this::solo);
                 fresh("second performance reaches level II", this::levelTwo);
                 fresh("holding the button is no mistake", this::heldButton);
@@ -468,6 +472,269 @@ public final class RitesTest extends JavaPlugin implements Listener {
             }
         }
         return lines;
+    }
+
+    private Block flame(int point) {
+        return Point.values()[point].from(centre, 2).getRelative(0, 1, 0);
+    }
+
+    private void desk() throws Exception {
+        sync(() -> {
+            centre.setType(Material.LECTERN);
+            for (int i = 0; i < 4; i++) {
+                flame(i).getRelative(0, -1, 0).setType(Material.BOOKSHELF);
+                flame(i).setType(i == 0 ? Material.CANDLE : Material.RED_CANDLE);
+            }
+            ann.bukkit.teleport(at(-1.5, -1.5));
+            return null;
+        });
+    }
+
+    private ItemStack page(String rite) throws Exception {
+        return sync(() -> rites.readings().page(rite));
+    }
+
+    private void layPage(String rite) throws Exception {
+        hand(ann, page(rite));
+        pause(10);
+        click(ann, centre);
+        check(displays() == 1 && held(ann).isEmpty(), "the page should lie on the lectern");
+        pause(10);
+    }
+
+    private void startReading() throws Exception {
+        hand(ann, new ItemStack(Material.WRITABLE_BOOK));
+        pause(10);
+        bell(ann);
+        check(held(ann).isEmpty() && sync(() -> rites.readings().reading(centre)) != null, "the reading should begin");
+    }
+
+    private List<Point> awaitTurn() throws Exception {
+        await(400, () -> rites.readings().reading(centre).isWaiting());
+        check(sync(() -> rites.readings().reading(centre).isWaiting()), "it should be her turn");
+        return sync(() -> rites.readings().reading(centre).order());
+    }
+
+    private void touch(Point point) throws Exception {
+        click(ann, flame(point.ordinal()));
+        pause(4);
+    }
+
+    private boolean ended() throws Exception {
+        pause(6);
+        return sync(() -> rites.readings().reading(centre)) == null;
+    }
+
+    private static boolean isPage(ItemStack item) {
+        return item != null && item.getItemMeta() instanceof BookMeta meta && "Torn Page".equals(meta.getTitle());
+    }
+
+    private void pagesInChests() throws Exception {
+        Block block = centre.getRelative(3, 0, 0);
+        int places = 0;
+        for (var page : List.copyOf(sync(() -> rites.readings().pages().values()))) {
+            check(!page.places().isEmpty(), page.rite() + " should be found somewhere");
+            for (double chance : new double[] {1, 0}) {
+                sync(() -> {
+                    rites.getConfig().set("pages." + page.rite() + ".chance", chance);
+                    rites.saveConfig();
+                    rites.reload();
+                    return null;
+                });
+                for (NamespacedKey place : page.places()) {
+                    places++;
+                    long found = sync(() -> {
+                        block.setType(Material.AIR);
+                        block.setType(Material.CHEST);
+                        var chest = (org.bukkit.block.Chest) block.getState();
+                        chest.setLootTable(Bukkit.getLootTable(place));
+                        chest.update();
+                        // As a player would. Looking inside from code doesn't fill it.
+                        ann.click(block);
+                        ann.bukkit.closeInventory();
+                        return java.util.Arrays.stream(((org.bukkit.block.Chest) block.getState()).getInventory().getContents())
+                                .filter(RitesTest::isPage).count();
+                    });
+                    check(found == (int) chance, place + " should have " + (int) chance + " pages at a chance of " + chance + ", got " + found);
+                }
+            }
+        }
+        check(places == 18, "every place should be tried, got " + places);
+        sync(() -> {
+            block.setType(Material.AIR);
+            rites.saveResource("config.yml", true);
+            rites.reload();
+            return null;
+        });
+    }
+
+    private void pageRead() throws Exception {
+        for (String rite : List.of("calling", "vigil", "tithe")) {
+            ItemStack page = page(rite);
+            checkBook(page, List.of("Torn Page", "Lectern", "Bell within 2 blocks", "Four Bookshelves", "1 empty block", "Candle", "Book and Quill", "same order"));
+            String hint = PlainTextComponentSerializer.plainText().serialize(((BookMeta) page.getItemMeta()).page(1));
+            check(!hint.contains("Magnet") && !hint.contains("Night") && !hint.contains("hearts"), "a page should only hint: " + hint);
+            check(sync(() -> Bukkit.getCraftingRecipe(new ItemStack[] {page, new ItemStack(Material.WRITABLE_BOOK), null, null, null, null, null, null, null}, world)) == null,
+                    "a page should not be copied");
+        }
+        desk();
+        // The button is held down for a while.
+        hand(ann, page("vigil"));
+        for (int i = 0; i < 5; i++) {
+            click(ann, centre);
+            pause(4);
+        }
+        check(displays() == 1 && held(ann).isEmpty(), "a held button should lay it once");
+        pause(10);
+        startReading();
+        for (int round = 0; round < 3; round++) {
+            List<Point> order = awaitTurn();
+            check(order.size() == 3 + round, "round " + round + " should show " + (3 + round) + ", got " + order);
+            for (Point point : order) {
+                touch(point);
+            }
+        }
+        check(sync(() -> Candles.isLit(flame(0)) && Candles.isLit(flame(3))), "all candles should burn at the end");
+        pause(10);
+        bell(ann);
+        check(ended() && displays() == 0, "the page should be gone");
+        ItemStack book = sync(() -> java.util.Arrays.stream(ann.bukkit.getInventory().getContents())
+                .filter(item -> item != null && item.getType() == Material.WRITTEN_BOOK).findFirst().orElse(null));
+        check(book != null && !isPage(book) && "The Vigil".equals(((BookMeta) book.getItemMeta()).getTitle()), "she should have the book, got " + book);
+        check(count(Material.WRITABLE_BOOK) == 0, "the quill should be used up");
+    }
+
+    private void ruined(String reason) throws Exception {
+        check(ended(), "it should be over: " + reason);
+        told(ann, reason + " The Book and Quill is ruined, but the page is not.");
+        check(displays() == 1 && count(Material.WRITABLE_BOOK) == 0 && count(Material.WRITTEN_BOOK) == 0, "only the page should be left");
+    }
+
+    private void pageMistakes() throws Exception {
+        desk();
+        layPage("calling");
+        startReading();
+        List<Point> order = awaitTurn();
+        touch(order.getFirst());
+        touch(order.getFirst());
+        // The same candle again so soon is a held button, not a mistake.
+        check(sync(() -> rites.readings().reading(centre)) != null, "a held button should be forgiven");
+        touch(java.util.Arrays.stream(Point.values()).filter(point -> point != order.get(0) && point != order.get(1)).findFirst().orElseThrow());
+        ruined("The words blur.");
+        check(sync(() -> !Candles.isLit(flame(0)) && !Candles.isLit(flame(1))), "the candles should go out");
+
+        startReading();
+        awaitTurn();
+        pause(260);
+        ruined("The moment has passed.");
+
+        startReading();
+        pause(10);
+        bell(ann);
+        ruined("The bell rang too soon.");
+
+        startReading();
+        stand(ann, 0, -9);
+        ruined("You left the page.");
+        stand(ann, -1.5, -1.5);
+
+        startReading();
+        sync(() -> {
+            flame(2).setType(Material.AIR);
+            return null;
+        });
+        ruined("The altar is broken.");
+        sync(() -> {
+            flame(2).setType(Material.CANDLE);
+            return null;
+        });
+
+        // Nobody is to blame for a reload.
+        startReading();
+        sync(() -> {
+            rites.reload();
+            return null;
+        });
+        check(dropped(Material.WRITABLE_BOOK) + count(Material.WRITABLE_BOOK) == 1 && displays() == 1, "a reload should give the quill back");
+        hand(ann, null);
+        pause(50);
+        check(displays() == 1, "the page should wait");
+        sync(() -> {
+            ann.bukkit.getInventory().clear();
+            return null;
+        });
+        click(ann, centre);
+        check(displays() == 0 && isPage(held(ann)), "an empty hand should take the page back");
+        pause(10);
+        layPage("calling");
+        sync(() -> {
+            centre.setType(Material.AIR);
+            return null;
+        });
+        pause(50);
+        check(displays() == 0 && dropped(Material.WRITTEN_BOOK) + count(Material.WRITTEN_BOOK) == 1, "breaking the lectern should drop the page");
+    }
+
+    private void pageRefusals() throws Exception {
+        desk();
+        sync(() -> {
+            flame(3).setType(Material.AIR);
+            return null;
+        });
+        hand(ann, page("tithe"));
+        forget();
+        click(ann, centre);
+        whispered("The west bookshelf needs a candle on top.");
+        check(displays() == 0 && isPage(held(ann)), "she should keep the page");
+        desk();
+        layPage("tithe");
+        forget();
+        bell(ann);
+        whispered("Hold a Book and Quill to write it down.");
+        ItemStack written = new ItemStack(Material.WRITABLE_BOOK);
+        written.editMeta(BookMeta.class, meta -> meta.addPages(net.kyori.adventure.text.Component.text("My diary")));
+        hand(ann, written);
+        pause(10);
+        forget();
+        bell(ann);
+        whispered("There is writing in that book already.");
+        check(held(ann).equals(written) && displays() == 1, "a diary should be safe");
+
+        // Someone else can't spoil it.
+        FakePlayer ben = join("Ben");
+        startReading();
+        List<Point> order = awaitTurn();
+        sync(() -> {
+            ben.click(flame((order.getFirst().ordinal() + 1) % 4));
+            ben.click(centre.getRelative(1, 0, 1));
+            ben.click(centre);
+            return null;
+        });
+        check(!ended() && displays() == 1, "Ben should not disturb it");
+        sync(() -> {
+            rites.reload();
+            return null;
+        });
+        for (int i = 0; i < 4; i++) {
+            int point = i;
+            sync(() -> {
+                flame(point).setType(Material.AIR);
+                flame(point).getRelative(0, -1, 0).setType(Material.AIR);
+                return null;
+            });
+        }
+        sync(() -> {
+            centre.setType(Material.AIR);
+            return null;
+        });
+        pause(50);
+        sync(() -> {
+            centre.setType(Material.LECTERN);
+            return null;
+        });
+        hand(ann, page("tithe"));
+        click(ann, centre);
+        check(sync(() -> ((org.bukkit.block.data.type.Lectern) centre.getBlockData()).hasBook()), "an ordinary lectern should hold a page like any book");
     }
 
     private void solo() throws Exception {
@@ -1256,9 +1523,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 6") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 7") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 5, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
+            check(rites.readings().pages().keySet().equals(java.util.Set.of("calling", "vigil", "tithe")), "should gain the pages");
             for (String item : List.of("golden_carrot", "diamond")) {
                 rites.getConfig().set("config-version", 2);
                 rites.getConfig().set("rites.vigil.offerings.north.item", item);
@@ -2219,15 +2487,29 @@ public final class RitesTest extends JavaPlugin implements Listener {
         about(most(ben), 20, "Ben's most health");
         told(ann, "Your heart has grown. You now have 10 hearts more than you were born with.");
         health(ann, 40);
-        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts @a 3"));
+        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts ann 3"));
         about(most(ann), 26, "Ann's most health after");
         about(health(ann), 26, "Ann's health after");
-        about(most(ben), 26, "Ben's most health after");
+        // Nothing but a name will do, not even from an operator.
+        for (String who : List.of("@a", "@s", "@p", "@a[name=Ann]", "Nobody")) {
+            sync(() -> {
+                ann.bukkit.setOp(true);
+                try {
+                    Bukkit.dispatchCommand(ann.bukkit, "rites hearts " + who + " 5");
+                } catch (org.bukkit.command.CommandException e) {
+                    // Refused
+                } finally {
+                    ann.bukkit.setOp(false);
+                }
+                return null;
+            });
+            check(hearts(ann) == 3 && hearts(ben) == 0, who + " should change nobody");
+        }
         annComesBack();
         about(most(ann), 26, "it should last");
-        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts @a 0"));
+        sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites hearts Ann 0"));
         pause(25);
-        check(hearts(ann) == 0 && hearts(ben) == 0, "both should be reset");
+        check(hearts(ann) == 0 && hearts(ben) == 0, "she should be reset");
         about(most(ann), 20, "Ann's most health at the end");
         annComesBack();
         about(most(ann), 20, "the reset should last");
@@ -2570,6 +2852,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             centre.setType(Material.LODESTONE);
             centre.getRelative(1, 0, 1).setType(Material.BELL);
             for (int i = 0; i < 4; i++) {
+                flame(i).setType(Material.AIR);
                 pedestal(i).setType(Material.CHISELED_COPPER);
             }
             floor(Material.IRON_BLOCK);

@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 6;
+    private static final int LATEST = 7;
 
     private ConfigUpdater() {}
 
@@ -23,6 +23,18 @@ final class ConfigUpdater {
         if (version >= LATEST || defaults == null) {
             return false;
         }
+        if (version < 6) {
+            updateRites(config, defaults, version);
+        }
+        if (!config.contains("pages", true)) {
+            copy(defaults, config, "pages");
+        }
+        config.set(VERSION, LATEST);
+        config.setComments(VERSION, defaults.getComments(VERSION));
+        return true;
+    }
+
+    private static void updateRites(FileConfiguration config, Configuration defaults, int version) {
         if (version < 2) {
             addVigil(config, defaults);
         }
@@ -58,9 +70,6 @@ final class ConfigUpdater {
                 config.setComments(path, defaults.getComments(path));
             }
         }
-        config.set(VERSION, LATEST);
-        config.setComments(VERSION, defaults.getComments(VERSION));
-        return true;
     }
 
     private static void addVigil(FileConfiguration config, Configuration defaults) {

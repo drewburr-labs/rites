@@ -10,11 +10,13 @@ import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.List;
+import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 final class RitesCommand {
     private static final int MOST_HEARTS = 100;
@@ -54,11 +56,17 @@ final class RitesCommand {
                                                         .resolve(context.getSource())))))
                         .then(Commands.literal("hearts")
                                 .requires(source -> source.getSender().hasPermission("rites.hearts"))
-                                .then(Commands.argument("players", ArgumentTypes.players())
+                                // A name and nothing else, because a careless @a would undo what everyone has earned.
+                                .then(Commands.argument("player", StringArgumentType.word())
+                                        .suggests((context, builder) -> {
+                                            plugin.getServer().getOnlinePlayers().stream().map(Player::getName)
+                                                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(builder.getRemainingLowerCase()))
+                                                    .forEach(builder::suggest);
+                                            return builder.buildFuture();
+                                        })
                                         .then(Commands.argument("extra", IntegerArgumentType.integer(0, MOST_HEARTS))
                                                 .executes(context -> setHearts(plugin, context.getSource().getSender(),
-                                                        context.getArgument("players", PlayerSelectorArgumentResolver.class)
-                                                                .resolve(context.getSource()),
+                                                        StringArgumentType.getString(context, "player"),
                                                         IntegerArgumentType.getInteger(context, "extra"))))))
                         .then(Commands.literal("about")
                                 .requires(source -> source.getSender().hasPermission("rites.about"))
@@ -82,6 +90,17 @@ final class RitesCommand {
                                                     sender.sendMessage(Component.text("- " + line, NamedTextColor.GRAY)));
                                             return Command.SINGLE_SUCCESS;
                                         })))
+                        .then(Commands.literal("page")
+                                .requires(source -> source.getSender().hasPermission("rites.book"))
+                                .then(Commands.argument("rite", StringArgumentType.word())
+                                        .suggests((context, builder) -> {
+                                            plugin.readings().pages().keySet().stream()
+                                                    .filter(id -> id.startsWith(builder.getRemainingLowerCase()))
+                                                    .forEach(builder::suggest);
+                                            return builder.buildFuture();
+                                        })
+                                        .executes(context -> give(context.getSource(),
+                                                plugin.readings().page(StringArgumentType.getString(context, "rite")), "There is no page about that."))))
                         .then(Commands.literal("book")
                                 .requires(source -> source.getSender().hasPermission("rites.book"))
                                 .executes(context -> {
@@ -104,13 +123,16 @@ final class RitesCommand {
                 "Rites administration"));
     }
 
-    private static int setHearts(RitesPlugin plugin, CommandSender sender, List<Player> players, int extra) {
-        for (Player player : players) {
-            plugin.fates().setHearts(player, extra);
-            sender.sendMessage(Component.text(player.getName() + " now has " + extra + " extra heart" + (extra == 1 ? "" : "s") + ".",
-                    NamedTextColor.GREEN));
+    private static int setHearts(RitesPlugin plugin, CommandSender sender, String name, int extra) {
+        Player player = plugin.getServer().getPlayerExact(name);
+        if (player == null) {
+            sender.sendMessage(Component.text("No player called " + name + " is online.", NamedTextColor.RED));
+            return 0;
         }
-        return players.size();
+        plugin.fates().setHearts(player, extra);
+        sender.sendMessage(Component.text(player.getName() + " now has " + extra + " extra heart" + (extra == 1 ? "" : "s") + ".",
+                NamedTextColor.GREEN));
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int forgive(RitesPlugin plugin, CommandSender sender, List<Player> players) {
@@ -125,15 +147,19 @@ final class RitesCommand {
     }
 
     private static int giveBook(CommandSourceStack source, Guide rite) {
-        if (rite == null) {
-            source.getSender().sendMessage(Component.text("There is no such rite.", NamedTextColor.RED));
+        return give(source, rite == null ? null : rite.book(), "There is no such rite.");
+    }
+
+    private static int give(CommandSourceStack source, ItemStack item, String missing) {
+        if (item == null) {
+            source.getSender().sendMessage(Component.text(missing, NamedTextColor.RED));
             return 0;
         }
         if (!(source.getExecutor() instanceof Player player)) {
             source.getSender().sendMessage(Component.text("Only a player can hold a book.", NamedTextColor.RED));
             return 0;
         }
-        player.getInventory().addItem(rite.book()).values()
+        player.getInventory().addItem(item).values()
                 .forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
         return Command.SINGLE_SUCCESS;
     }

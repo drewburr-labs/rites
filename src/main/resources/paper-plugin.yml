@@ -11,7 +11,7 @@ permissions:
     description: Read the full instructions for a rite with /rites about
     default: op
   rites.book:
-    description: Get a book of instructions for a rite with /rites book
+    description: Get a book or a torn page about a rite with /rites book and /rites page
     default: op
   rites.reload:
     description: Reload the configuration with /rites reload

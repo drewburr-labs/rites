@@ -6,7 +6,35 @@ Each rite is a sequence of acts that resembles what it grants. It takes place at
 
 Works on Paper 26.3 and 26.4 with unmodified clients.
 
-> **Spoilers below.** Players see only hints in the game, so you may want them to work the rite out. To hand someone the instructions, use `/rites book`.
+> **Spoilers below.** Players see only hints in the game, so you may want them to work the rite out. They find their way in through [torn pages](#torn-pages). To hand someone the instructions, use `/rites book`.
+
+## Torn pages
+
+Each rite has a page hidden in chests. It hints at what the rite gives, and says exactly how to turn it into the book that explains everything. One page is enough, and nobody needs one to perform a rite they already know.
+
+| Page | Found in | Chance per chest |
+|---|---|---|
+| The Calling | Mineshafts, trial chambers | 10% |
+| The Vigil | Ancient cities | 10% |
+| The Tithe | Nether fortresses, bastions | 20% |
+
+Pages only appear in chests nobody has opened yet, so existing worlds have them too.
+
+### The reading
+
+The altar is the same for every page:
+
+- A lectern, with a bell within two blocks of it
+- Four bookshelves level with the lectern, each two blocks from it to the north, east, south and west
+- A candle on top of each, of any color
+
+1. Right-click the lectern with the page.
+2. Ring the bell while holding an empty book and quill, which is used up.
+3. Watch the candles light up, one after another.
+4. Right-click them in the same order. There are three rounds, of three, four and five flames.
+5. Ring the bell.
+
+The page becomes the book. A mistake, taking too long or walking away costs the book and quill, but never the page.
 
 ## The Calling
 
@@ -138,8 +166,9 @@ Conditions can be required at the opening bell (`begin`) or for the whole rite (
 | `/rites`: list the rites | `rites.about` | op |
 | `/rites about <rite>`: full instructions for a rite | `rites.about` | op |
 | `/rites book [rite]`: get a book that explains a rite step by step | `rites.book` | op |
+| `/rites page <rite>`: get the torn page about a rite | `rites.book` | op |
 | `/rites forgive [players]`: give back hearts lost to a broken Tithe | `rites.forgive` | op |
-| `/rites hearts <players> <extra>`: set how many extra hearts someone has, 0 to reset them | `rites.hearts` | op |
+| `/rites hearts <player> <extra>`: set how many extra hearts someone has, 0 to reset them | `rites.hearts` | op |
 | `/rites reload`: reload the configuration | `rites.reload` | op |
 
 ## Building

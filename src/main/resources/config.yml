@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 6
+config-version: 7
 
 magnet:
   # Reach in blocks for levels I, II and III.
@@ -202,3 +202,31 @@ tithe:
 
   # The share of your hearts that a broken rite costs, for the "minutes" above.
   heart-loss: 0.5
+
+# Torn pages, one for each rite, hidden in chests nobody has opened yet. A page only hints at what its rite gives, and
+# explains how to turn it into the book that says it all. Remove a page, or this whole section, to stop hiding it.
+# words: the hint. A page of a book holds about 12 lines of 19 characters under its title.
+# chance: how likely each chest is to have one, from 0 to 1
+# found-in: loot tables of the game or of a data pack
+pages:
+  calling:
+    words: "...we built it where the storm would find us. When the sky answered, whatever lay scattered on the ground rose, and came to us like iron to a stone..."
+    chance: 0.1
+    found-in:
+      - minecraft:chests/abandoned_mineshaft
+      - minecraft:chests/trial_chambers/corridor
+      - minecraft:chests/trial_chambers/supply
+  vigil:
+    words: "...one by one we let the flames die, and bowed our heads to the dark. When we raised them it was still night. Only, it no longer hid anything from us..."
+    chance: 0.1
+    found-in:
+      - minecraft:chests/ancient_city
+  tithe:
+    words: "...four times we bled, and four times they came for us. Not all of us stayed standing. But those who left that place had more life in them than they were born with..."
+    chance: 0.2
+    found-in:
+      - minecraft:chests/nether_bridge
+      - minecraft:chests/bastion_treasure
+      - minecraft:chests/bastion_other
+      - minecraft:chests/bastion_bridge
+      - minecraft:chests/bastion_hoglin_stable
