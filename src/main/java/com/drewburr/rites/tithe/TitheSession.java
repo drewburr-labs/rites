@@ -2,6 +2,7 @@ package com.drewburr.rites.tithe;
 
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.RiteBook;
+import com.drewburr.rites.rite.Toll;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -47,7 +48,7 @@ import org.bukkit.util.Vector;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
-/** One performance of the tithe, from the opening bell until it is answered or broken. */
+/** One performance of the tithe, from its beginning until it is answered or broken. */
 public final class TitheSession {
     static final int PERIOD = 2;
     private static final double WARN_DISTANCE = 3;
@@ -61,7 +62,7 @@ public final class TitheSession {
     /** Between the last cut and the wave, so that nobody is caught standing where it rises. */
     private static final int RISE_TICKS = 60;
 
-    private enum Act { CUT, WAVE, CLOSE }
+    private enum Act { CUT, WAVE }
 
     private final TitheManager manager;
     private final Tithe tithe;
@@ -97,6 +98,7 @@ public final class TitheSession {
     }
 
     void open() {
+        Toll.ring(centre);
         for (Player player : online()) {
             player.showBossBar(bar);
             say(player, "The circle is closed. Nobody may join, and nobody may leave.", NamedTextColor.GRAY);
@@ -175,7 +177,6 @@ public final class TitheSession {
                 }
             }
             case WAVE -> whisper(giver.player, "They are not dead yet.");
-            case CLOSE -> whisper(giver.player, "Ring the bell.");
         }
     }
 
@@ -352,14 +353,6 @@ public final class TitheSession {
         return choice.get(ThreadLocalRandom.current().nextInt(Math.min(choice.size(), Math.max(8, count * 2))));
     }
 
-    void onBell(Giver giver) {
-        if (act != Act.CLOSE) {
-            whisper(giver.player, "It is not over.");
-            return;
-        }
-        succeed();
-    }
-
     /** Lets someone fall to a blow that would have killed them, and tells them what it was. */
     void strikeDown(Giver giver, Entity attacker, double damage) {
         if (over || giver.down) {
@@ -518,6 +511,9 @@ public final class TitheSession {
             }
         } else if (act == Act.WAVE && monsters.isEmpty()) {
             endWave();
+            if (over) {
+                return;
+            }
         }
         int limit = limit();
         if (actTicks > limit) {
@@ -540,7 +536,6 @@ public final class TitheSession {
         return 20 * switch (act) {
             case CUT -> tithe.seconds().cut();
             case WAVE -> tithe.seconds().wave();
-            case CLOSE -> tithe.seconds().close();
         };
     }
 
@@ -548,21 +543,19 @@ public final class TitheSession {
         return switch (act) {
             case CUT -> tithe.name() + ": cut " + (index + 1) + " of 4";
             case WAVE -> tithe.name() + ": wave " + (index + 1) + " of 4, " + (risen ? monsters.size() + " left" : "they are coming");
-            case CLOSE -> tithe.name() + ": the bell";
         };
     }
 
     private void endWave() {
-        actTicks = 0;
         if (index == Point.values().length - 1) {
-            act = Act.CLOSE;
-            sound(Sound.BLOCK_BEACON_ACTIVATE, 0.6f);
-        } else {
-            index++;
-            act = Act.CUT;
-            glow(point());
-            sound(Sound.ENTITY_WARDEN_HEARTBEAT, 0.7f);
+            succeed();
+            return;
         }
+        actTicks = 0;
+        index++;
+        act = Act.CUT;
+        glow(point());
+        sound(Sound.ENTITY_WARDEN_HEARTBEAT, 0.7f);
         hintAll();
     }
 
@@ -723,7 +716,6 @@ public final class TitheSession {
         manager.whisper(giver.player, giver.down ? "You are down." : switch (act) {
             case CUT -> giver.cuts > index ? "Others have yet to give." : "The " + label + " wants your blood.";
             case WAVE -> risen ? "Take their lives." : "They are coming. Step back.";
-            case CLOSE -> "End it as it began.";
         });
     }
 

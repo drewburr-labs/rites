@@ -67,7 +67,7 @@ public final class TitheLoader {
                 offerings, List.copyOf(sizes), cut, least,
                 Math.clamp(config.getDouble("monster-damage", 1), 0.1, 10),
                 new Tithe.Seconds(seconds(config, "cut", 60),
-                        seconds(config, "wave", 180), seconds(config, "close", 60)),
+                        seconds(config, "wave", 180)),
                 loss);
     }
 

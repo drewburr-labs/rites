@@ -121,7 +121,7 @@ public final class RiteLoader {
             }
             case "bow" -> {
                 int hold = number(config, "hold", 15);
-                int darkness = number(config, "darkness", 12);
+                int darkness = Integer.valueOf(0).equals(config.get("darkness")) ? 0 : number(config, "darkness", 12);
                 if (hold >= seconds || darkness > 24) {
                     throw new IllegalArgumentException("bow needs hold shorter than seconds, and darkness up to 24");
                 }

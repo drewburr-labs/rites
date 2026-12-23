@@ -1,11 +1,9 @@
 package com.drewburr.rites.page;
 
-import com.drewburr.rites.rite.AltarShape;
 import com.drewburr.rites.rite.Checklist;
 import com.drewburr.rites.rite.Guide;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Relics;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +25,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BellRingEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.LootGenerateEvent;
@@ -51,7 +48,6 @@ public final class ReadingManager implements Listener {
     private final NamespacedKey pageKey;
     private final Map<Block, Reading> readings = new HashMap<>();
     private final Map<UUID, Click> clicks = new HashMap<>();
-    private final Map<UUID, Integer> bellClicks = new HashMap<>();
     private Map<String, TornPage> pages = Map.of();
 
     public ReadingManager(JavaPlugin plugin, Relics relics, Supplier<Map<String, Guide>> guides) {
@@ -166,16 +162,25 @@ public final class ReadingManager implements Listener {
             if (held.isEmpty()) {
                 relics.giveBack(lying, player);
                 sound(lectern, 1);
+            } else if (held.getType() == Material.WRITABLE_BOOK) {
+                begin(player, lectern, lying);
             } else {
-                whisper(player, "A page lies here. Ring the bell, or take it with an empty hand.");
+                whisper(player, "Use a Book and Quill to write it down, or take the page with an empty hand.");
             }
             return true;
         }
-        String problem = ReadingAltar.findProblem(lectern);
-        if (problem != null) {
-            whisper(player, problem);
-            // On a lectern that is just a lectern, a page can be read like any book.
-            return ReadingAltar.isBegun(lectern);
+        List<String> problems = ReadingAltar.findProblems(lectern);
+        if (!problems.isEmpty()) {
+            if (!ReadingAltar.isBegun(lectern)) {
+                // On a lectern that is just a lectern, a page can be read like any book.
+                whisper(player, problems.getFirst());
+                return false;
+            }
+            if (!ReadingAltar.isDark(lectern)) {
+                problems.add(TOO_BRIGHT);
+            }
+            Checklist.tell(player, "The reading", problems);
+            return true;
         }
         if (!guides.get().containsKey(rite)) {
             whisper(player, "The words mean nothing anymore.");
@@ -184,9 +189,7 @@ public final class ReadingManager implements Listener {
         relics.layGift(lectern, held.asQuantity(1));
         player.getInventory().setItemInMainHand(held.getAmount() == 1 ? null : held.asQuantity(held.getAmount() - 1));
         sound(lectern, 0.7f);
-        if (!ReadingAltar.isDark(lectern)) {
-            whisper(player, TOO_BRIGHT);
-        }
+        whisper(player, ReadingAltar.isDark(lectern) ? "Now use a Book and Quill on it." : TOO_BRIGHT);
         return true;
     }
 
@@ -201,78 +204,17 @@ public final class ReadingManager implements Listener {
         lectern.getWorld().playSound(lectern.getLocation(), Sound.ITEM_BOOK_PUT, 1, pitch);
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onBell(BellRingEvent event) {
-        if (!(event.getEntity() instanceof Player player)) {
-            return;
-        }
-        // A held button rings again and again.
-        int now = plugin.getServer().getCurrentTick();
-        Integer last = bellClicks.put(player.getUniqueId(), now);
-        if (last != null && now - last < HELD_CLICK_TICKS) {
-            return;
-        }
-        int reach = AltarShape.BELL_REACH;
-        for (int x = -reach; x <= reach; x++) {
-            for (int y = -reach; y <= 1; y++) {
-                for (int z = -reach; z <= reach; z++) {
-                    Block lectern = event.getBlock().getRelative(x, y, z);
-                    if (lectern.getType() == Material.LECTERN && ring(player, lectern)) {
-                        return;
-                    }
-                }
-            }
-        }
-        if (riteOf(player.getInventory().getItemInMainHand()) != null) {
-            explain(player, event.getBlock());
-        }
-    }
-
-    /** Tells someone who rings with a page in hand what is missing. */
-    private void explain(Player player, Block bell) {
-        int reach = AltarShape.BELL_REACH;
-        List<String> problems = List.of("No lectern within " + reach + " blocks of the bell.");
-        for (int x = -reach; x <= reach; x++) {
-            for (int y = -reach; y <= 1; y++) {
-                for (int z = -reach; z <= reach; z++) {
-                    Block lectern = bell.getRelative(x, y, z);
-                    if (lectern.getType() == Material.LECTERN) {
-                        problems = new ArrayList<>(ReadingAltar.findProblems(lectern));
-                        problems.add("The page belongs on the lectern.");
-                        if (!ReadingAltar.isDark(lectern)) {
-                            problems.add(TOO_BRIGHT);
-                        }
-                    }
-                }
-            }
-        }
-        Checklist.tell(player, "The reading", problems);
-    }
-
-    /** Returns whether the bell was meant for this lectern. */
-    private boolean ring(Player player, Block lectern) {
-        Reading reading = readings.get(lectern);
-        if (reading != null && !reading.isOver()) {
-            if (player.equals(reading.reader())) {
-                reading.onBell();
-            }
-            return true;
-        }
-        ItemDisplay page = relics.giftOn(lectern);
-        if (page == null) {
-            return false;
-        }
+    /** Begins a reading with the Book and Quill in this player's hand, if everything is right. */
+    private void begin(Player player, Block lectern, ItemDisplay page) {
         Guide guide = guides.get().get(riteOf(page.getItemStack()));
-        String problem = ReadingAltar.findProblem(lectern);
+        List<String> problems = ReadingAltar.findProblems(lectern);
         ItemStack held = player.getInventory().getItemInMainHand();
-        if (problem != null) {
-            whisper(player, problem);
+        if (!problems.isEmpty()) {
+            Checklist.tell(player, "The reading", problems);
         } else if (guide == null) {
             whisper(player, "The words mean nothing anymore.");
         } else if (!ReadingAltar.isDark(lectern)) {
             whisper(player, TOO_BRIGHT);
-        } else if (held.getType() != Material.WRITABLE_BOOK) {
-            whisper(player, "Hold a Book and Quill to write it down.");
         } else if (held.getItemMeta() instanceof BookMeta meta && meta.hasPages()) {
             whisper(player, "There is writing in that book already.");
         } else {
@@ -282,12 +224,10 @@ public final class ReadingManager implements Listener {
             readings.put(lectern, opened);
             opened.open();
         }
-        return true;
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         clicks.remove(event.getPlayer().getUniqueId());
-        bellClicks.remove(event.getPlayer().getUniqueId());
     }
 }

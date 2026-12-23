@@ -108,7 +108,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("a client's click lays gear", this::clientClick);
                 fresh("a held click lays gear once", this::heldLay);
                 fresh("a held click takes gear once", this::heldTake);
-                fresh("a held click on the bell rings once", this::heldBell);
+                fresh("a held click with the book begins once", this::heldBook);
                 fresh("a click never leaves the client guessing about armor", this::noGhostArmor);
                 fresh("a chestplate goes from I to II while another is worn", this::twoChestplates);
                 fresh("the altar names what is wrong", this::altarProblems);
@@ -132,7 +132,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("magnet is only for chestplates", this::onlyChestplates);
                 fresh("wrong order breaks the rite", this::wrongOrder);
                 fresh("walking backwards breaks the rite", this::backwards);
-                fresh("bell out of turn breaks the rite", this::earlyBell);
+                fresh("using the book again changes nothing", this::bookAgain);
                 fresh("the storm ending breaks the rite", this::stormEnds);
                 fresh("running out of time breaks the rite", this::timeout);
                 fresh("two helpers", this::group);
@@ -159,7 +159,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("vigil: only helmets", this::vigilHelmetsOnly);
                 fresh("night sight follows the helmet", this::nightSight);
                 fresh("an older config gains the vigil once", this::oldConfig);
-                fresh("tithe: alone, from bell to bell", this::titheSolo);
+                fresh("tithe: alone, from the book to the last kill", this::titheSolo);
                 fresh("tithe: a cut always costs, and can bring you down", this::titheCuts);
                 for (org.bukkit.Difficulty difficulty : List.of(org.bukkit.Difficulty.EASY, org.bukkit.Difficulty.NORMAL, org.bukkit.Difficulty.HARD)) {
                     fresh("tithe: monsters hit the same on " + difficulty, () -> titheDamage(difficulty));
@@ -179,7 +179,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("tithe: armor breaks it", () -> titheBreaks("Ann is hiding behind armor.", () -> ann.bukkit.getInventory().setHelmet(new ItemStack(Material.IRON_HELMET))));
                 fresh("tithe: only swords and axes", this::titheWeapons);
                 fresh("tithe: a wave left alive breaks it", this::titheTimeout);
-                fresh("tithe: gifts are laid before the bell, and nothing is lost until then", this::titheGifts);
+                fresh("tithe: gifts are laid first, and nothing is lost until it begins", this::titheGifts);
                 fresh("tithe: cauldrons at the wrong distance are explained", this::titheDistance);
                 fresh("tithe: lost hearts can be forgiven", this::titheForgive);
                 fresh("tithe: monsters hunt those inside", this::titheHunt);
@@ -189,7 +189,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("tithe: an outsider hitting a monster breaks it", () -> titheInterference(ben -> monsters().getFirst().damage(1, ben.bukkit)));
                 fresh("tithe: an outsider breaking a block breaks it", () -> titheInterference(ben -> ben.bukkit.breakBlock(centre.getRelative(2, -1, 0))));
                 fresh("tithe: an outsider using a cauldron breaks it", () -> titheInterference(ben -> ben.click(centre.getRelative(7, 0, 0))));
-                fresh("tithe: an outsider ringing the bell breaks it", () -> titheInterference(ben -> ben.click(centre.getRelative(1, 0, 1))));
+                fresh("tithe: an outsider touching the centre breaks it", () -> titheInterference(ben -> ben.click(centre)));
                 fresh("tithe: an outsider shooting in breaks it", () -> titheInterference(ben -> {
                     ben.bukkit.teleport(at(0, -12));
                     ben.bukkit.launchProjectile(org.bukkit.entity.Arrow.class, new Vector(0.05, 0.1, 1.2));
@@ -284,7 +284,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         });
         lay(ann, Material.DIAMOND_CHESTPLATE);
         whispered("The ritual is not ready.");
-        bell(ann);
+        begin(ann);
         told(ann, "- Still needed: a thunderstorm.");
         gift(ann, 0, 64);
         check(displays() == 1 && gear().size() == 1, "only the gear should be on the altar");
@@ -327,10 +327,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(gear().isEmpty() && held(ann).getType() == Material.DIAMOND_CHESTPLATE, "the helmet should stay in hand");
     }
 
-    private void heldBell() throws Exception {
+    private void heldBook() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
         for (int i = 0; i < 5; i++) {
-            bell(ann);
+            begin(ann);
         }
         gift(ann, 0, 64);
         check(displays() == 2, "the rite should have begun and still be going");
@@ -384,7 +384,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void brokenFloor() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 16);
         sync(() -> {
             centre.getRelative(-2, -1, 3).setType(Material.AIR);
@@ -410,8 +410,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             floor(Material.IRON_BLOCK);
             centre.getRelative(3, -1, 4).setType(Material.SAND);
             check(shape.findProblem(centre) == null, "outside the circle doesn't matter: " + shape.findProblem(centre));
-            centre.getRelative(1, 0, 1).setType(Material.AIR);
-            check(shape.findProblem(centre).contains("no bell"), shape.findProblem(centre));
+            pedestal(3).setType(Material.AIR);
             return null;
         });
         lay(ann, Material.DIAMOND_CHESTPLATE);
@@ -440,11 +439,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
         });
         check(book.getType() == Material.WRITTEN_BOOK, "should hold a book, got " + book);
         checkBook(book, List.of("Magnet", "Lodestone", "Chiseled Copper", "68 Iron Block", "5, 7, 9, 9, 9, 9, 9, 7, 5", "thunderstorm", "North: 16 Iron Block",
-                "West: 16 Redstone Block", "3 laps", "ring the Bell"));
+                "West: 16 Redstone Block", "3 laps", "looks down at it for 5", "use this book on it"));
         checkBook(vigil, List.of("Night Sight", "Tinted Glass", "68 Polished Blackstone", "North: 16 Golden Apple", "new moon", "no light", "Flint and Steel",
-                "40 seconds", "sneaks", "looks down", "ring the Bell"));
+                "40 seconds", "sneaks", "looks down", "use this book on it"));
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(2)), List.of("more hearts", "Crying Obsidian", "Red Nether Bricks", "7: 112, 2, 1",
-                "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "Cauldron", "ring the Bell"));
+                "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "Cauldron", "use this book on the Crying Obsidian"));
     }
 
     private void checkBook(ItemStack book, List<String> mentions) {
@@ -491,16 +490,17 @@ public final class RitesTest extends JavaPlugin implements Listener {
             meta.setAuthor("Ann");
             meta.addPages(net.kyori.adventure.text.Component.text("Trust me"));
         });
-        for (ItemStack wrong : new ItemStack[] {null, new ItemStack(Material.BOOK), forged}) {
+        for (ItemStack wrong : List.of(new ItemStack(Material.BOOK), forged)) {
             pause(10);
-            forget();
-            ring(ann, wrong);
-            whispered("Hold the book of this rite when you ring.");
+            useOnCentre(ann, wrong);
         }
         pause(10);
         forget();
-        ring(ann, guide("vigil"));
-        told(ann, "- No Tinted Glass within 2 blocks of the Bell.");
+        useOnCentre(ann, guide("vigil"));
+        whispered("This book belongs to another altar.");
+        forget();
+        useOnCentre(ann, guide("tithe"));
+        whispered("This book belongs to another altar.");
         gift(ann, 0, 64);
         check(displays() == 1, "nothing should have begun");
         // One from before books were marked, held in the main hand.
@@ -508,7 +508,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
         old.editPersistentDataContainer(data -> data.remove(new NamespacedKey("rites", "book")));
         hand(ann, old);
         pause(10);
-        ring(ann, null);
+        forget();
+        sync(() -> {
+            ann.clickLikeAClient(centre);
+            return null;
+        });
+        pause(4);
+        check(!sync(ann::wasShownBook), "the book should not open");
         check(held(ann).getType() == Material.WRITTEN_BOOK, "the book should not be used up");
         gift(ann, 0, 64);
         check(displays() == 2, "the rite should have begun, displays: " + displays());
@@ -524,33 +530,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         forget();
-        bell(ann);
+        begin(ann);
         told(ann, "The Calling can't begin yet:");
         for (String line : List.of("Missing Chiseled Copper, 4 blocks north of the Lodestone.", "Missing Chiseled Copper, 4 blocks south of the Lodestone.",
                 "The Iron Block floor is incomplete: 2 of 68 missing, the nearest 1 east of the Lodestone.",
                 "Nothing lies on the Lodestone. Use the piece on it.", "Still needed: a thunderstorm.")) {
             told(ann, "- " + line);
         }
-        sync(() -> {
-            centre.setType(Material.STONE);
-            return null;
-        });
-        pause(10);
-        forget();
-        ring(ann, guide("calling"));
-        told(ann, "- No Lodestone within 2 blocks of the Bell.");
-        // Any bell in any village, for someone without a book.
-        pause(10);
-        forget();
-        ring(ann, null);
-        pause(2);
-        check(sync(() -> ann.lately().isEmpty() && ann.whispers().isEmpty()), "a plain bell should say nothing, said " + sync(ann::lately) + sync(ann::whispers));
-        // The same help for a page.
-        hand(ann, page("vigil"));
-        pause(10);
-        forget();
-        ring(ann, null);
-        told(ann, "- No lectern within 2 blocks of the bell.");
         desk();
         sync(() -> {
             flame(0).setType(Material.AIR);
@@ -558,12 +544,14 @@ public final class RitesTest extends JavaPlugin implements Listener {
             flame(1).getRelative(0, -1, 0).setType(Material.AIR);
             return null;
         });
+        hand(ann, page("vigil"));
         pause(10);
         forget();
-        ring(ann, null);
+        click(ann, centre);
+        told(ann, "The reading can't begin yet:");
         told(ann, "- The north bookshelf needs a candle on top.");
         told(ann, "- The east bookshelf is missing, 4 blocks from the lectern.");
-        told(ann, "- The page belongs on the lectern.");
+        check(isPage(held(ann)), "she should keep the page");
     }
 
     private void titheChecklist() throws Exception {
@@ -573,11 +561,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 pedestal(i).setType(Material.AIR);
             }
             centre.setType(Material.CRYING_OBSIDIAN);
-            centre.getRelative(1, 0, 1).setType(Material.BELL);
             return null;
         });
         forget();
-        bell(ann);
+        begin(ann);
         told(ann, "- No Cauldrons around the Crying Obsidian. They belong 7, 10, 13 or 16 blocks from it.");
         sync(() -> {
             cauldron(1, 10).setType(Material.CAULDRON);
@@ -589,7 +576,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         });
         pause(10);
         forget();
-        bell(ann);
+        begin(ann);
         for (String line : List.of("Missing Cauldron, 10 blocks north of the Crying Obsidian.", "Missing Cauldron, 10 blocks west of the Crying Obsidian.",
                 "The Red Nether Bricks floor is incomplete: 220 of 220 missing, the nearest 1 north of the Crying Obsidian.",
                 "The east Cauldron waits for 6 Ghast Tear.", "Still needed: night.")) {
@@ -598,15 +585,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
         openTithe();
         bleed(ann, 0, SMALL);
         about(health(ann), 17, "it should begin once all is right");
-        // Without the book it stays shut.
-        reset();
-        diamond(SMALL);
-        giveLives(ann, SMALL, new int[] {1, 4, 1, 1});
-        pause(10);
-        forget();
-        ring(ann, null);
-        whispered("Hold the book of this rite when you ring.");
-        check(displays() == 4, "the gifts should wait");
     }
 
     private Block flame(int point) {
@@ -642,7 +620,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void startReading() throws Exception {
         hand(ann, new ItemStack(Material.WRITABLE_BOOK));
         pause(10);
-        bell(ann);
+        click(ann, centre);
+        pause(4);
         check(held(ann).isEmpty() && sync(() -> rites.readings().reading(centre)) != null, "the reading should begin");
     }
 
@@ -708,7 +687,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void pageRead() throws Exception {
         for (String rite : List.of("calling", "vigil", "tithe")) {
             ItemStack page = page(rite);
-            checkBook(page, List.of("Torn Page", "Lectern", "Bell within 2 blocks", "Four Bookshelves", "3 empty blocks", "Candle", "Book and Quill", "must be dark", "same order"));
+            checkBook(page, List.of("Torn Page", "Lectern", "Four Bookshelves", "3 empty blocks", "Candle", "Book and Quill", "must be dark", "same order", "sneak by the Lectern"));
             String hint = PlainTextComponentSerializer.plainText().serialize(((BookMeta) page.getItemMeta()).page(1));
             check(!hint.contains("Magnet") && !hint.contains("Night") && !hint.contains("hearts"), "a page should only hint: " + hint);
             check(sync(() -> Bukkit.getCraftingRecipe(new ItemStack[] {page, new ItemStack(Material.WRITABLE_BOOK), null, null, null, null, null, null, null}, world)) == null,
@@ -732,8 +711,21 @@ public final class RitesTest extends JavaPlugin implements Listener {
             }
         }
         check(sync(() -> Candles.isLit(flame(0)) && Candles.isLit(flame(3))), "all candles should burn at the end");
+        // Looking up only starts the bow again.
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(40);
+        turn(0, -20);
         pause(10);
-        bell(ann);
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(40);
+        check(displays() == 1, "it should take a whole bow");
+        pause(30);
         check(ended() && displays() == 0, "the page should be gone");
         ItemStack book = sync(() -> java.util.Arrays.stream(ann.bukkit.getInventory().getContents())
                 .filter(item -> item != null && item.getType() == Material.WRITTEN_BOOK).findFirst().orElse(null));
@@ -764,11 +756,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
         awaitTurn();
         pause(300);
         ruined("The moment has passed.");
-
-        startReading();
-        pause(10);
-        bell(ann);
-        ruined("The bell rang too soon.");
 
         startReading();
         stand(ann, 0, -8);
@@ -818,7 +805,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         hand(ann, new ItemStack(Material.WRITABLE_BOOK));
         pause(10);
         forget();
-        bell(ann);
+        click(ann, centre);
         whispered("It is too bright here. The flames need darkness.");
         check(held(ann).getType() == Material.WRITABLE_BOOK && displays() == 1, "nothing should be taken: " + why);
     }
@@ -907,7 +894,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         hand(ann, page("tithe"));
         forget();
         click(ann, centre);
-        whispered("The north bookshelf is missing, 4 blocks from the lectern.");
+        told(ann, "- The north bookshelf is missing, 4 blocks from the lectern.");
         check(isPage(held(ann)), "the page should stay in her hand");
         sync(() -> {
             for (Point point : Point.values()) {
@@ -925,19 +912,20 @@ public final class RitesTest extends JavaPlugin implements Listener {
         hand(ann, page("tithe"));
         forget();
         click(ann, centre);
-        whispered("The west bookshelf needs a candle on top.");
+        told(ann, "- The west bookshelf needs a candle on top.");
         check(displays() == 0 && isPage(held(ann)), "she should keep the page");
         desk();
         layPage("tithe");
+        hand(ann, new ItemStack(Material.STICK));
         forget();
-        bell(ann);
-        whispered("Hold a Book and Quill to write it down.");
+        click(ann, centre);
+        whispered("Use a Book and Quill to write it down, or take the page with an empty hand.");
         ItemStack written = new ItemStack(Material.WRITABLE_BOOK);
         written.editMeta(BookMeta.class, meta -> meta.addPages(net.kyori.adventure.text.Component.text("My diary")));
         hand(ann, written);
         pause(10);
         forget();
-        bell(ann);
+        click(ann, centre);
         whispered("There is writing in that book already.");
         check(held(ann).equals(written) && displays() == 1, "a diary should be safe");
 
@@ -947,7 +935,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
         List<Point> order = awaitTurn();
         sync(() -> {
             ben.click(flame((order.getFirst().ordinal() + 1) % 4));
-            ben.click(centre.getRelative(1, 0, 1));
             ben.click(centre);
             return null;
         });
@@ -980,12 +967,12 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void solo() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gifts(ann);
         check(displays() == 5, "expected 5 displays, got " + displays());
         walk(ann, 3, 1);
         stand(ann, 0, -1.6);
-        bell(ann);
+        bowAll(ann);
         pause(80);
         check(level(gear().getFirst()) == 1, "helmet should have Magnet I");
         check(displays() == 1, "offerings should be gone");
@@ -1013,7 +1000,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void heldButton() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 64);
         for (int i = 0; i < 3; i++) {
             click(ann, pedestal(0));
@@ -1079,10 +1066,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 return null;
             });
             whispered("The ritual has not begun.");
-            check(held(ann).getAmount() == 64, item + " should not be placed before the bell");
+            check(held(ann).getAmount() == 64, item + " should not be placed before it begins");
         }
         pause(10);
-        bell(ann);
+        begin(ann);
         for (Material item : List.of(Material.DIRT, Material.ROTTEN_FLESH, Material.DIAMOND_CHESTPLATE)) {
             hand(ann, new ItemStack(item));
             forget();
@@ -1123,7 +1110,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void wrongOrder() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 64);
         gift(ann, 2, 64);
         broken(1);
@@ -1131,24 +1118,27 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void backwards() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gifts(ann);
         walk(ann, 1, -1);
         broken(1);
     }
 
-    private void earlyBell() throws Exception {
+    private void bookAgain() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 16);
         pause(10);
-        bell(ann);
-        broken(1);
+        forget();
+        begin(ann);
+        check(displays() == 2 && sync(() -> ann.lately().stream().noneMatch(said -> said.contains("begin yet"))), "the rite should go on");
+        gift(ann, 1, 16);
+        check(displays() == 3, "and take the next gift");
     }
 
     private void stormEnds() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 16);
         weather(false);
         pause(25);
@@ -1157,7 +1147,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void timeout() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         pause(560);
         gift(ann, 0, 16);
         check(displays() == 2, "should still be going at 28 seconds");
@@ -1173,7 +1163,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         lay(ann, Material.DIAMOND_CHESTPLATE);
         stand(ben, 0, -3.2);
         stand(cat, 3.2, 0);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 64);
         check(displays() == 1, "the caller can't give for Ben");
         gift(ben, 0, 64);
@@ -1183,12 +1173,12 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(held(ben).getAmount() == 48, "helpers should not raise the price");
         walk(ann, 3, 1);
         stand(ann, 0, -1.6);
-        bell(ann);
+        bowAll(ann);
         pause(70);
         check(displays() == 5, "Ben and Cat haven't stepped in yet");
         stand(ben, 1.6, 0);
         stand(cat, -1.6, 0);
-        bell(ann);
+        bowAll(ann, ben, cat);
         pause(80);
         check(level(gear().getFirst()) == 1, "it should have Magnet I");
     }
@@ -1197,7 +1187,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         FakePlayer ben = join("Ben");
         lay(ann, Material.DIAMOND_CHESTPLATE);
         stand(ben, 0, -3.2);
-        bell(ann);
+        begin(ann);
         gift(ben, 0, 16);
         stand(ben, 0, 40);
         pause(5);
@@ -1209,13 +1199,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 villager(2, Villager.Profession.CLERIC, true), villager(3, Villager.Profession.LIBRARIAN, true));
         pause(5);
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         check(sync(() -> circle.stream().noneMatch(Villager::isAware)), "villagers should be held");
         gifts(ann);
         walk(ann, 3, 1);
         stand(ann, 0, -1.6);
         pause(40);
-        bell(ann);
+        bowAll(ann);
         pause(80);
         check(level(gear().getFirst()) == 1, "it should have Magnet I");
         check(sync(() -> circle.stream().allMatch(v -> v.isValid() && v.isAware())), "villagers should be free and unharmed");
@@ -1229,7 +1219,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 1, 64);
         pause(20);
         check(gear().size() == 1, "gear should survive");
@@ -1242,7 +1232,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 villager(1, Villager.Profession.FARMER, true), villager(2, Villager.Profession.CLERIC, true));
         pause(5);
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         check(sync(() -> crowd.get(0).isAware() && crowd.get(1).isAware() && !crowd.get(2).isAware()), "only the cleric should join");
     }
 
@@ -1256,7 +1246,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         Villager fool = villager(0, Villager.Profession.NITWIT, true);
         pause(5);
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 16);
         check(sync(fool::isAware), "the nitwit should wander");
         for (int i = 1; i < 4; i++) {
@@ -1264,13 +1254,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
         }
         walk(ann, 3, 1);
         stand(ann, 0, -1.6);
-        bell(ann);
+        bowAll(ann);
         check(displays() == 5, "can't end without the nitwit");
         sync(() -> new PlayerInteractEntityEvent(ann.bukkit, fool, EquipmentSlot.HAND).callEvent());
         check(!sync(fool::isAware), "the nitwit should be fetched");
         // However far it wandered, it has to walk back.
         await(400, () -> fool.getLocation().distance(centre.getLocation().add(0.5, 0, 0.5)) < 2);
-        bell(ann);
+        bowAll(ann);
         pause(80);
         check(level(gear().getFirst()) == 1, "should succeed");
     }
@@ -1288,7 +1278,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void reload() throws Exception {
         lay(ann, Material.DIAMOND_CHESTPLATE);
-        bell(ann);
+        begin(ann);
         gift(ann, 0, 16);
         sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites reload"));
         sync(() -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "rites about calling"));
@@ -1380,7 +1370,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void vigilSolo() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         check(displays() == 5, "four offerings should be laid, displays: " + displays());
         kindle(ann);
@@ -1392,13 +1382,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
             bow(ann);
             return null;
         });
-        pause(370);
+        pause(290);
+        check(sight(gear().getFirst()) == 0, "nothing should happen before the bow is over");
+        pause(20);
         sync(() -> {
             ann.bukkit.setSneaking(false);
             return null;
         });
-        check(sight(gear().getFirst()) == 0, "nothing should happen before the closing bell");
-        bell(ann);
         pause(80);
         check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
         check(flames() == 4, "every candle should relight, got " + flames());
@@ -1415,7 +1405,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void refused(String why) throws Exception {
         hand(ann, null);
         pause(10);
-        bell(ann);
+        begin(ann);
         hand(ann, new ItemStack(LIGHTS[0], 64));
         click(ann, pedestal(0));
         pause(2);
@@ -1448,7 +1438,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         });
         pause(20);
         awaitDark();
-        bell(ann);
+        begin(ann);
         hand(ann, new ItemStack(LIGHTS[0], 64));
         click(ann, pedestal(0));
         pause(2);
@@ -1459,7 +1449,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
         pause(10);
-        bell(ann);
+        begin(ann);
         hand(ann, new ItemStack(Material.GOLDEN_APPLE, 64));
         // Long enough to eat one, had the button been held on anything else.
         for (int i = 0; i < 12; i++) {
@@ -1476,7 +1466,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void vigilEarly() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         kindle(ann);
         pause(200);
@@ -1488,7 +1478,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void vigilWrongFlame() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         light(ann, 0);
         light(ann, 2);
@@ -1498,7 +1488,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void vigilLate() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         kindle(ann);
         pause(1350);
@@ -1510,7 +1500,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void vigilDawn() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         sync(() -> {
             world.setFullTime(4 * 24000 + 23500);
@@ -1523,7 +1513,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void vigilBow() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         kindle(ann);
         watch(ann);
@@ -1548,10 +1538,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
             bow(ann);
             return null;
         });
-        pause(200);
-        // Had the torch or the rising not counted, the bow would be over and this bell would end the rite.
-        bell(ann);
-        vigilBroken();
+        // Had the torch or the rising not counted, the bow would be over long before this.
+        pause(280);
+        check(sight(gear().getFirst()) == 0, "it should have started again");
+        pause(110);
+        check(sight(gear().getFirst()) == 1, "it should end after a whole bow");
     }
 
     private void vigilGroup() throws Exception {
@@ -1561,7 +1552,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         lay(ann, Material.DIAMOND_HELMET);
         stand(ben, 0, -3.2);
         stand(cat, 3.2, 0);
-        bell(ann);
+        begin(ann);
         List<FakePlayer> givers = List.of(ben, cat, ann, ann);
         for (int i = 0; i < 4; i++) {
             hand(givers.get(i), new ItemStack(LIGHTS[i], 64));
@@ -1587,9 +1578,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             players.forEach(this::bow);
             return null;
         });
-        pause(370);
-        bell(ann);
-        pause(80);
+        pause(390);
         check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
     }
 
@@ -1612,7 +1601,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void toTheBow() throws Exception {
         darkAltar();
         lay(ann, Material.DIAMOND_HELMET);
-        bell(ann);
+        begin(ann);
         offerLights(ann);
         kindle(ann);
         watch(ann);
@@ -1672,7 +1661,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             return null;
         });
         turn(90, -40);
-        bell(ann);
+        begin(ann);
         pause(80);
         check(sight(gear().getFirst()) == 1, "it should succeed, and heads are free after the bow");
     }
@@ -1682,7 +1671,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         FakePlayer ben = join("Ben");
         lay(ann, Material.DIAMOND_HELMET);
         stand(ben, 0, -3.2);
-        bell(ann);
+        begin(ann);
         for (int i = 0; i < 4; i++) {
             hand(i == 0 ? ben : ann, new ItemStack(LIGHTS[i], 64));
             click(i == 0 ? ben : ann, pedestal(i));
@@ -1764,8 +1753,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 7") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
-            check(rites.rites().get("vigil").steps().size() == 5, "the vigil should be whole");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 8") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(rites.rites().get("vigil").steps().size() == 4, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
             check(rites.readings().pages().keySet().equals(java.util.Set.of("calling", "vigil", "tithe")), "should gain the pages");
             for (String item : List.of("golden_carrot", "diamond")) {
@@ -1776,6 +1765,14 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 Material expected = item.equals("diamond") ? Material.DIAMOND : Material.GOLDEN_APPLE;
                 check(rites.rites().get("vigil").offerings().get(Point.NORTH).item() == expected, item + " should become " + expected);
             }
+            for (String path : List.of("rites.calling.steps", "rites.vigil.steps")) {
+                // As they were in 0.7.0
+                var steps = new ArrayList<java.util.Map<?, ?>>(rites.getConfig().getMapList(path));
+                steps.removeIf(step -> path.contains("calling") && "bow".equals(step.get("act")));
+                steps.add(java.util.Map.of("act", "gather", "seconds", 30));
+                rites.getConfig().set(path, steps);
+            }
+            rites.getConfig().set("tithe.seconds.close", 60);
             rites.getConfig().set("config-version", 5);
             rites.getConfig().set("tithe.monster-damage", null);
             rites.getConfig().set("tithe.heart-loss", 0.3);
@@ -1798,6 +1795,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
             check(!rites.getConfig().contains("tithe.life-steal", true) && !rites.getConfig().contains("tithe.full-moon", true), "life steal should be gone");
             check(rites.getConfig().getMapList("tithe.sizes").stream().map(size -> size.get("hearts")).toList().equals(List.of(1, 3, 6, 10)), "sizes should give hearts");
             check(rites.guides().containsKey("tithe"), "the tithe should still load");
+            check(rites.getConfig().getMapList("rites.calling.steps").stream().map(step -> step.get("act")).toList().equals(List.of("offer", "walk", "bow")), "the calling should end with a bow");
+            check(rites.getConfig().getMapList("rites.vigil.steps").stream().map(step -> step.get("act")).toList().equals(List.of("offer", "kindle", "watch", "bow")), "so should the vigil");
+            check(rites.rites().get("calling").steps().size() == 3 && !rites.getConfig().contains("tithe.seconds.close", true), "and nothing should wait for a bell");
             rites.getConfig().set("rites.vigil", null);
             rites.saveConfig();
             rites.reload();
@@ -1889,8 +1889,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
         giveLives(ann, SMALL, new int[] {1, 4, 1, 1});
         check(displays() == 4, "four gifts should wait, got " + displays());
         pause(10);
-        bell(ann);
-        check(displays() == 0, "the bell should take the gifts, left: " + displays());
+        begin(ann);
+        check(displays() == 0, "it should take the gifts, left: " + displays());
     }
 
     private void bleed(FakePlayer giver, int point, int radius) throws Exception {
@@ -1950,7 +1950,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         double[] left = {17, 14, 11, 8};
         for (int i = 0; i < 4; i++) {
             check(sync(this::monsters).isEmpty(), "nothing should come before cut " + (i + 1));
-            bell(ann);
+            begin(ann);
             bleed(ann, i, SMALL);
             check(sync(this::monsters).isEmpty(), "there should be a moment to step back");
             calm();
@@ -1979,8 +1979,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             slay(ann);
             check(sync(() -> world.getEntitiesByClass(Item.class).size()) == before && sync(() -> world.getEntitiesByClass(org.bukkit.entity.ExperienceOrb.class).isEmpty()), "monsters should drop nothing");
         }
-        bell(ann);
-        pause(4);
         check(hearts(ann) == 1, "she should gain a heart");
         about(health(ann), 22, "she should be healed");
         about(most(ann), 22, "her hearts should be back, and one more");
@@ -2019,7 +2017,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             });
             diamond(LARGE);
             giveLives(ann, LARGE, new int[] {1, 10, 4, 4});
-            bell(ann);
+            begin(ann);
             bleed(ann, 0, LARGE);
             calm();
             slay(ann);
@@ -2061,7 +2059,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void secondWave() throws Exception {
         diamond(LARGE);
         giveLives(ann, LARGE, new int[] {1, 10, 4, 4});
-        bell(ann);
+        begin(ann);
         bleed(ann, 0, LARGE);
         calm();
         slay(ann);
@@ -2178,7 +2176,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void titheCross() throws Exception {
         diamond(LARGE);
         giveLives(ann, LARGE, new int[] {1, 10, 4, 4});
-        bell(ann);
+        begin(ann);
         bleed(ann, 0, LARGE);
         calm();
         slay(ann);
@@ -2200,7 +2198,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void titheLargest() throws Exception {
         diamond(LARGE);
         giveLives(ann, LARGE, new int[] {1, 10, 4, 4});
-        bell(ann);
+        begin(ann);
         int[] waves = {8, 11, 13, 16};
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, LARGE);
@@ -2211,7 +2209,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             }
             slay(ann);
         }
-        bell(ann);
         check(hearts(ann) == 10, "she should gain them all at once");
         about(most(ann), 40, "her most health");
         about(health(ann), 40, "her health");
@@ -2220,7 +2217,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void refusedWith(String message) throws Exception {
         forget();
         pause(10);
-        bell(ann);
+        begin(ann);
         told(ann, "- " + message);
         check(displays() == 4 && bereft(ann) == 0, "refusing should cost nothing, gifts: " + displays());
     }
@@ -2346,7 +2343,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             calm();
             slay(ben);
         }
-        bell(ben);
         check(hearts(ann) == 1 && hearts(ben) == 1, "both should gain a heart");
         about(health(ann), 22, "Ann should be healed");
         check(sync(() -> ann.bukkit.getWalkSpeed() > 0 && ann.bukkit.getAttribute(Attribute.MOVEMENT_SPEED).getValue() > 0), "Ann should be able to walk");
@@ -2394,7 +2390,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             calm();
             slay(ann);
         }
-        bell(ann);
         FakePlayer again = join("Ben");
         check(hearts(again) == 1, "Ben should gain a heart though he was away");
         about(health(again), 22, "Ben should be healed on his return");
@@ -2486,7 +2481,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(10);
         click(ann, cauldron(2, SMALL));
         forget();
-        bell(ann);
+        begin(ann);
         told(ann, "- The north Cauldron waits for 1 Totem Of Undying.");
         check(displays() == 1 && bereft(ann) == 0, "ringing early should cost nothing");
         sync(() -> {
@@ -2507,14 +2502,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
         sync(() -> {
             clearDiamond();
             centre.setType(Material.CRYING_OBSIDIAN);
-            centre.getRelative(1, 0, 1).setType(Material.BELL);
             for (int i = 0; i < 4; i++) {
                 cauldron(i, 5).setType(Material.CAULDRON);
             }
             return null;
         });
         forget();
-        bell(ann);
+        begin(ann);
         told(ann, "- The north cauldron is 5 blocks from the centre. It belongs at 7, 10, 13 or 16.");
     }
 
@@ -2655,7 +2649,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             calm();
             slay(ann);
         }
-        bell(ann);
         check(hearts(ann) == 1, "Ann should gain a heart");
     }
 
@@ -2762,43 +2755,40 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void titheSkip() throws Exception {
         diamond(LARGE);
         giveLives(ann, LARGE, new int[] {1, 10, 4, 4});
-        bell(ann);
+        begin(ann);
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, LARGE);
             calm();
             slay(ann);
         }
-        bell(ann);
         check(hearts(ann) == 10, "the largest should give everything");
         sync(() -> {
             clearDiamond();
-            centre.getRelative(1, 0, 1).setType(Material.BELL);
             return null;
         });
         diamond(SMALL);
         giveLives(ann, SMALL, new int[] {1, 4, 1, 1});
         forget();
         pause(10);
-        bell(ann);
+        begin(ann);
         told(ann, "- This circle has nothing left to give you.");
         check(displays() == 4, "the gifts should stay");
         about(most(ann), 40, "she should keep her hearts");
 
-        // With someone who can still gain from it, the same bell opens it.
+        // With someone who can still gain from it, it opens.
         FakePlayer ben = join("Ben");
         stand(ben, 2, 0);
         hand(ann, new ItemStack(Material.DIAMOND_SWORD));
         hand(ben, new ItemStack(Material.IRON_AXE));
         pause(10);
-        bell(ann);
-        check(displays() == 0, "the bell should take the gifts");
+        begin(ann);
+        check(displays() == 0, "it should take the gifts");
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, SMALL);
             bleed(ben, i, SMALL);
             calm();
             slay(ann);
         }
-        bell(ann);
         check(hearts(ben) == 1, "Ben should gain a heart");
         about(most(ben), 22, "Ben's most health");
         check(hearts(ann) == 10, "Ann should lose nothing by helping, has " + hearts(ann));
@@ -2818,7 +2808,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             calm();
             slay(ann);
         }
-        bell(ann);
         check(hearts(ann) == 1 && hearts(ben) == 1, "only Ben should gain, Ann has " + hearts(ann) + " and Ben " + hearts(ben));
         told(ann, "You already had all that this circle can give.");
     }
@@ -2881,11 +2870,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
     // Actions
 
     private void perform(FakePlayer caller) throws Exception {
-        bell(caller);
+        begin(caller);
         gifts(caller);
         walk(caller, 3, 1);
         stand(caller, 0, -1.6);
-        bell(caller);
+        bowAll(caller);
         pause(80);
     }
 
@@ -2947,38 +2936,44 @@ public final class RitesTest extends JavaPlugin implements Listener {
         click(player, centre);
     }
 
-    /** Rings the bell, holding the book that belongs to the altar if it can be held. */
-    private void bell(FakePlayer player) throws Exception {
+    /** Uses the book of the rite on the centre of its altar. */
+    private void begin(FakePlayer player) throws Exception {
         String rite = sync(() -> switch (centre.getType()) {
             case LODESTONE -> "calling";
             case TINTED_GLASS -> "vigil";
             case CRYING_OBSIDIAN -> "tithe";
-            default -> null;
+            default -> throw new IllegalStateException("no altar at " + centre);
         });
-        ring(player, rite == null || !sync(() -> rites.guides().containsKey(rite)) ? null : sync(() -> rites.guides().get(rite).book()));
+        useOnCentre(player, guide(rite));
     }
 
-    private void ring(FakePlayer player, ItemStack book) throws Exception {
+    /** Clicks the centre with this in the main hand, and then puts back what was there. */
+    private void useOnCentre(FakePlayer player, ItemStack item) throws Exception {
         sync(() -> {
-            var hands = player.bukkit.getInventory();
-            ItemStack main = hands.getItemInMainHand();
-            ItemStack off = hands.getItemInOffHand();
-            // Nobody can ring a bell while sneaking with something in hand. A shield has to stay where it is.
-            if (book != null && !player.bukkit.isSneaking()) {
-                if (off.isEmpty()) {
-                    hands.setItemInOffHand(book);
-                } else {
-                    hands.setItemInMainHand(book);
-                }
-            }
-            player.click(centre.getRelative(1, 0, 1));
-            if (book != null && !player.bukkit.isSneaking()) {
-                hands.setItemInMainHand(main);
-                hands.setItemInOffHand(off);
-            }
+            ItemStack main = player.bukkit.getInventory().getItemInMainHand().clone();
+            player.bukkit.getInventory().setItemInMainHand(item);
+            player.click(centre);
+            player.bukkit.getInventory().setItemInMainHand(main);
             return null;
         });
         pause(4);
+    }
+
+    /** Everyone bows for as long as The Calling wants, and stands up again. */
+    private void bowAll(FakePlayer... bowing) throws Exception {
+        sync(() -> {
+            for (FakePlayer player : bowing) {
+                bow(player);
+            }
+            return null;
+        });
+        pause(115);
+        sync(() -> {
+            for (FakePlayer player : bowing) {
+                player.bukkit.setSneaking(false);
+            }
+            return null;
+        });
     }
 
     private void walk(FakePlayer player, double laps, int direction) throws Exception {
@@ -3120,7 +3115,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 }
             }
             centre.setType(Material.LODESTONE);
-            centre.getRelative(1, 0, 1).setType(Material.BELL);
             for (int i = 0; i < 4; i++) {
                 flame(i).setType(Material.AIR);
                 pedestal(i).setType(Material.CHISELED_COPPER);

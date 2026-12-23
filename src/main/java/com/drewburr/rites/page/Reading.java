@@ -2,6 +2,8 @@ package com.drewburr.rites.page;
 
 import com.drewburr.rites.rite.Candles;
 import com.drewburr.rites.rite.Point;
+import com.drewburr.rites.rite.Toll;
+import com.drewburr.rites.rite.step.BowStep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -17,7 +19,7 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-/** One reading of a page: flames show an order, and the reader repeats it. */
+/** One reading of a page: flames show an order, and the reader repeats it and bows. */
 public final class Reading {
     static final int PERIOD = 2;
     /** How many flames each round shows. */
@@ -25,10 +27,12 @@ public final class Reading {
     private static final int BURN_TICKS = 14;
     private static final int GAP_TICKS = 8;
     private static final int PAUSE_TICKS = 30;
-    private static final int BELL_TICKS = 300;
+    private static final int BOW_TICKS = 60;
+    private static final int BOW_LIMIT = 400;
+    private static final double BOW_REACH = 2.8;
     private static final double REACH = ReadingAltar.RADIUS + 5;
 
-    private enum Act { WATCH, REPEAT, CLOSE }
+    private enum Act { WATCH, REPEAT, BOW }
 
     private final ReadingManager manager;
     private final Block lectern;
@@ -44,6 +48,8 @@ public final class Reading {
     private int touched;
     /** Counts down until the flame of the last touch goes out again. */
     private int flare;
+    /** For how long the reader has bowed. */
+    private int bowed;
     private List<Point> order = List.of();
     private boolean over;
 
@@ -57,6 +63,7 @@ public final class Reading {
     }
 
     void open() {
+        Toll.ring(lectern);
         reader.showBossBar(bar);
         sound(Sound.ITEM_BOOK_PAGE_TURN, 0.7f);
         watch();
@@ -124,7 +131,7 @@ public final class Reading {
                 }
                 countDown(limit());
             }
-            case CLOSE -> countDown(BELL_TICKS);
+            case BOW -> bow();
         }
         lectern.getWorld().spawnParticle(Particle.ENCHANT, lectern.getLocation().add(0.5, 1.8, 0.5), 2, 0.4, 0.3, 0.4, 0.3);
     }
@@ -170,7 +177,7 @@ public final class Reading {
     void onTouch(Point point) {
         switch (act) {
             case WATCH -> manager.whisper(reader, "Watch first.");
-            case CLOSE -> manager.whisper(reader, "Ring the bell.");
+            case BOW -> manager.whisper(reader, "Bow to the lectern.");
             case REPEAT -> {
                 if (order.get(touched) != point) {
                     fail("The words blur.");
@@ -186,22 +193,34 @@ public final class Reading {
                     sound(Sound.ITEM_BOOK_PAGE_TURN, 1);
                     watch();
                 } else {
-                    act = Act.CLOSE;
+                    act = Act.BOW;
                     ticks = 0;
                     for (Point each : Point.values()) {
                         light(each);
                     }
-                    manager.whisper(reader, "It is all there. Ring the bell.");
+                    manager.whisper(reader, "It is all there. Bow to the lectern.");
                 }
             }
         }
     }
 
-    void onBell() {
-        if (act != Act.CLOSE) {
-            fail("The bell rang too soon.");
+    /** Sneaking with lowered eyes. Looking up only starts it again, as nobody has been warned yet. */
+    private void bow() {
+        Location offset = reader.getLocation().subtract(lectern.getLocation().add(0.5, 0, 0.5));
+        boolean isBowing = reader.isSneaking() && Math.hypot(offset.getX(), offset.getZ()) <= BOW_REACH
+                && BowStep.isLookingDown(reader, lectern, bowed > 0);
+        bowed = isBowing ? bowed + PERIOD : 0;
+        if (bowed >= BOW_TICKS) {
+            finish();
             return;
         }
+        if (ticks % 20 == 0) {
+            manager.whisper(reader, isBowing ? "Do not look away." : "Sneak by the lectern, and lower your eyes to it.");
+        }
+        countDown(BOW_LIMIT);
+    }
+
+    private void finish() {
         close();
         manager.relics().remove(page);
         reader.getInventory().addItem(book).values().forEach(rest -> reader.getWorld().dropItem(reader.getLocation(), rest));

@@ -125,6 +125,12 @@ final class FakePlayer {
         return said.subList(Math.max(0, said.size() - 15), said.size());
     }
 
+    /** Whether the server has opened a book for the client since the last clear. */
+    boolean wasShownBook() {
+        channel.runPendingTasks();
+        return channel.outboundMessages().stream().anyMatch(net.minecraft.network.protocol.game.ClientboundOpenBookPacket.class::isInstance);
+    }
+
     /** Whether the server has told the client what is really in this inventory slot. */
     boolean wasToldAboutSlot(int slot) {
         channel.runPendingTasks();

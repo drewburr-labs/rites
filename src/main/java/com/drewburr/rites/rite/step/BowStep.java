@@ -10,12 +10,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.bukkit.Location;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.util.BoundingBox;
 
 /**
- * Everyone sneaks at the altar in complete darkness with their head lowered to its centre. Any light, or anyone
- * rising, starts it again. Once a head is lowered, looking up or away breaks the rite.
+ * Everyone sneaks at the altar with their head lowered to its centre, in complete darkness if the rite wants that. Any
+ * light then, or anyone rising, starts it again. Once a head is lowered, looking up or away breaks the rite.
  */
 public final class BowStep implements Step {
     /** How long a head must be down before it counts, so that a glance on the way in is no mistake. */
@@ -34,6 +35,7 @@ public final class BowStep implements Step {
     private boolean dark;
     private int sinceLook = 20;
 
+    /** @param darkness how far no block may shed light, or 0 if light doesn't matter */
     public BowStep(int seconds, int hold, int darkness) {
         this.seconds = seconds;
         this.hold = hold;
@@ -48,7 +50,7 @@ public final class BowStep implements Step {
     @Override
     public String hint(RiteSession session, Player player) {
         if (!GatherStep.isClose(session, player)) {
-            return "Come in from the dark.";
+            return darkness > 0 ? "Come in from the dark." : "Be drawn in.";
         }
         if (!player.isSneaking()) {
             return "Bow your head.";
@@ -61,19 +63,19 @@ public final class BowStep implements Step {
 
     @Override
     public String describe(Rite rite) {
-        return "Everyone sneaks at the altar, looking down at its centre, for " + hold + "s with no light within "
-                + darkness + " blocks (" + seconds + "s)";
+        return "Everyone sneaks at the altar, looking down at its centre, for " + hold + "s"
+                + (darkness > 0 ? " with no light within " + darkness + " blocks" : "") + " (" + seconds + "s)";
     }
 
     @Override
     public String title() {
-        return "The dark";
+        return darkness > 0 ? "The dark" : "The bow";
     }
 
     @Override
     public String instructions(Rite rite) {
         return "Everyone sneaks by the " + RiteBook.name(rite.altar().centre()) + " and looks down at it for " + hold
-                + " seconds.\n\nLooking up or away breaks the rite. Rising, or a light, starts it again.";
+                + " seconds.\n\nLooking up or away breaks the rite. " + (darkness > 0 ? "Rising, or a light, starts it again." : "Rising starts it again.");
     }
 
     @Override
@@ -90,11 +92,12 @@ public final class BowStep implements Step {
 
     @Override
     public Result tick(RiteSession session) {
+        session.drawOfferings(0.8);
         // Looking for light means checking thousands of blocks, so only do it once a second.
         sinceLook += RiteSession.PERIOD;
         if (sinceLook >= 20) {
             sinceLook = 0;
-            dark = Condition.isDark(session.centre(), darkness);
+            dark = darkness == 0 || Condition.isDark(session.centre(), darkness);
         }
         String broken = watchHeads(session);
         if (broken != null) {
@@ -117,7 +120,7 @@ public final class BowStep implements Step {
             if (!player.isSneaking() || !GatherStep.isClose(session, player)) {
                 // Rising is the way to rest, and only starts the bow again.
                 lowered.remove(player);
-            } else if (isLookingDown(session, player, ticks > 0)) {
+            } else if (isLookingDown(player, session.centre(), ticks > 0)) {
                 lowered.put(player, ticks + RiteSession.PERIOD);
             } else if (ticks > SETTLE) {
                 return player.getName() + " looked away.";
@@ -128,12 +131,13 @@ public final class BowStep implements Step {
         return null;
     }
 
-    private static boolean isLookingDown(RiteSession session, Player player, boolean already) {
+    /** @param already whether they were before, which allows them to move a little */
+    public static boolean isLookingDown(Player player, Block block, boolean already) {
         Location eye = player.getEyeLocation();
         if (eye.getPitch() < (already ? STILL_LOWERED : LOWERED)) {
             return false;
         }
-        BoundingBox centre = BoundingBox.of(session.centre()).expand(already ? LEEWAY : 0);
+        BoundingBox centre = BoundingBox.of(block).expand(already ? LEEWAY : 0);
         return centre.contains(eye.toVector()) || centre.rayTrace(eye.toVector(), eye.getDirection(), 6) != null;
     }
 

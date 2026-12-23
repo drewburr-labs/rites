@@ -1,6 +1,5 @@
 package com.drewburr.rites.page;
 
-import com.drewburr.rites.rite.AltarShape;
 import com.drewburr.rites.rite.RiteBook;
 import java.util.List;
 import java.util.Set;
@@ -25,13 +24,12 @@ public record TornPage(String rite, String words, double chance, Set<NamespacedK
     ItemStack write(NamespacedKey key) {
         ItemStack page = RiteBook.bind(TITLE, List.of(
                 RiteBook.page(TITLE, words),
-                RiteBook.page("The lectern", "There is more here, for those who read it by the right light.\n\nIt takes a Lectern, and a Bell within "
-                        + AltarShape.BELL_REACH + " blocks of it."),
+                RiteBook.page("The lectern", "There is more here, for those who read it by the right light.\n\nIt takes a Lectern."),
                 RiteBook.page("The lights", "Four Bookshelves, level with the Lectern: north, east, south and west, with "
                         + (ReadingAltar.RADIUS - 1) + " empty blocks between.\n\nOne Candle on top of each."),
-                RiteBook.page("To begin", "It must be dark: at night, or in an unlit room.\n\nUse this page on the Lectern.\n\nThen ring the Bell, holding an empty Book and Quill."),
+                RiteBook.page("To begin", "It must be dark: at night, or in an unlit room.\n\nUse this page on the Lectern.\n\nThen use an empty Book and Quill on it."),
                 RiteBook.page("The flames", "Candles light up one by one. Watch.\n\nThen touch them in the same order. " + Reading.ROUNDS.length
-                        + " times, each longer than the last.\n\nThen ring the Bell."),
+                        + " times, each longer.\n\nThen sneak by the Lectern and look down at it."),
                 RiteBook.page("If you err", "The Book and Quill is gone. This page is not.\n\nWhen it is read, it becomes a book that tells you everything.")));
         page.editMeta(BookMeta.class, meta -> {
             // Tattered books can't be copied. The book it becomes can.

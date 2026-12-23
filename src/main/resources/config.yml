@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 7
+config-version: 8
 
 magnet:
   # Reach in blocks for levels I, II and III.
@@ -37,7 +37,7 @@ rites:
     #   moon:new_moon                      one or more phases, separated by |
     #   biome:minecraft:desert             one or more biomes or #tags, separated by |
     #   darkness:12                        no light from blocks within this many blocks
-    # "begin" is checked at the opening bell only. "throughout" must hold until the end.
+    # "begin" is checked when the rite begins, and not again. "throughout" must hold until the end.
     conditions:
       begin: []
       throughout: [thunderstorm, open-sky]
@@ -50,12 +50,13 @@ rites:
       south: { item: gold_block, amount: 8, villagers: [cleric] }
       west: { item: redstone_block, amount: 16, villagers: [cleric, librarian] }
 
-    # The acts between the opening bell and the answer, in order.
+    # The acts between using the book and the answer, in order.
     # "seconds" is the time allowed. For "offer" it applies to each offering.
+    # "hold" is how long everyone must sneak and look down at the centre. "darkness" is 0, as light doesn't matter here.
     steps:
       - { act: offer, seconds: 30 }
       - { act: walk, laps: 3, seconds: 60 }
-      - { act: gather, seconds: 30 }
+      - { act: bow, hold: 5, darkness: 0, seconds: 30 }
 
     # How the world answers: "lightning", or "candles" for pedestals that can be lit.
     answer: lightning
@@ -113,7 +114,6 @@ rites:
       - { act: kindle, seconds: 30 }
       - { act: watch, watch: 40, seconds: 30 }
       - { act: bow, hold: 15, darkness: 12, seconds: 60 }
-      - { act: gather, seconds: 30 }
 
     answer: candles
 
@@ -131,10 +131,10 @@ tithe:
     centre: crying_obsidian
     base: red_nether_bricks
 
-  # Needed at the opening bell. See "conditions" under "calling" for what there is to choose from.
+  # Needed to begin. See "conditions" under "calling" for what there is to choose from.
   conditions: [night]
 
-  # Laid on the cauldrons before the bell, which takes them. The amounts are for each size below, smallest first.
+  # Laid on the cauldrons first, and taken when the rite begins. The amounts are for each size below, smallest first.
   offerings:
     north: { item: totem_of_undying, amounts: [1, 1, 1, 1] }
     east: { item: ghast_tear, amounts: [4, 6, 8, 10] }
@@ -194,11 +194,10 @@ tithe:
   # How hard the monsters hit, on any difficulty. 1 is what the game calls normal, and hard would be 1.5.
   monster-damage: 1.0
 
-  # Seconds allowed for each round of cuts, each wave, and the closing bell.
+  # Seconds allowed for each round of cuts and each wave.
   seconds:
     cut: 60
     wave: 180
-    close: 60
 
   # The share of your hearts that a broken rite costs, for the "minutes" above.
   heart-loss: 0.5

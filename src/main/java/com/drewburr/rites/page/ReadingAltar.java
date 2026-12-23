@@ -1,6 +1,5 @@
 package com.drewburr.rites.page;
 
-import com.drewburr.rites.rite.AltarShape;
 import com.drewburr.rites.rite.Point;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,7 +8,7 @@ import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.type.Lectern;
 
-/** A lectern between four bookshelves with candles on them, and a bell in reach. It is the same for every page. */
+/** A lectern between four bookshelves with candles on them. It is the same for every page. */
 final class ReadingAltar {
     static final int RADIUS = 4;
     /** As bright as an open field on any night. */
@@ -64,9 +63,6 @@ final class ReadingAltar {
             } else if (!Tag.CANDLES.isTagged(candle(lectern, point).getType())) {
                 problems.add("The " + point.label() + " bookshelf needs a candle on top.");
             }
-        }
-        if (!AltarShape.hasBell(lectern)) {
-            problems.add("There is no bell within " + AltarShape.BELL_REACH + " blocks of the lectern.");
         }
         if (data.hasBook()) {
             problems.add("Another book lies on the lectern.");

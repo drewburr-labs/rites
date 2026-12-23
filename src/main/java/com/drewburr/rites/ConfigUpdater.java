@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 7;
+    private static final int LATEST = 8;
 
     private ConfigUpdater() {}
 
@@ -26,12 +26,46 @@ final class ConfigUpdater {
         if (version < 6) {
             updateRites(config, defaults, version);
         }
-        if (!config.contains("pages", true)) {
+        if (version < 8) {
+            dropBell(config, defaults);
+        }
+        if (version < 7 && !config.contains("pages", true)) {
             copy(defaults, config, "pages");
         }
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));
         return true;
+    }
+
+    /** Rites used to end with a bell. Now they end with a bow, or with the last of the monsters. */
+    private static void dropBell(FileConfiguration config, Configuration defaults) {
+        for (String rite : List.of("calling", "vigil")) {
+            String path = "rites." + rite + ".steps";
+            if (!config.contains(path, true)) {
+                continue;
+            }
+            List<Map<?, ?>> steps = new ArrayList<>(config.getMapList(path));
+            boolean hasBow = steps.stream().anyMatch(step -> "bow".equals(step.get("act")));
+            if (!steps.isEmpty() && "gather".equals(steps.getLast().get("act"))) {
+                Map<?, ?> gather = steps.removeLast();
+                if (!hasBow) {
+                    Map<Object, Object> bow = new LinkedHashMap<>(gather);
+                    bow.put("act", "bow");
+                    bow.put("hold", 5);
+                    bow.put("darkness", 0);
+                    // Holding a bow takes longer than ringing a bell did.
+                    bow.put("seconds", gather.get("seconds") instanceof Number seconds ? Math.max(15, seconds.intValue()) : 30);
+                    steps.add(bow);
+                }
+                config.set(path, steps);
+            }
+        }
+        config.set("tithe.seconds.close", null);
+        for (String path : List.of("rites.calling.conditions", "rites.calling.steps", "rites.vigil.steps", "tithe.conditions", "tithe.offerings", "tithe.seconds")) {
+            if (config.contains(path, true)) {
+                config.setComments(path, defaults.getComments(path));
+            }
+        }
     }
 
     private static void updateRites(FileConfiguration config, Configuration defaults, int version) {

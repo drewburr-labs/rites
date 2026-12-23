@@ -11,7 +11,7 @@ import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 
-/** A centre block on a diamond floor, with a cauldron at each of its points and a bell in reach of the centre. */
+/** A centre block on a diamond floor, with a cauldron at each of its points. */
 public record DiamondAltar(Material centre, Material base) {
     /** How far above the floor the diamond reaches. */
     private static final int HEIGHT = 8;
@@ -83,6 +83,6 @@ public record DiamondAltar(Material centre, Material base) {
             return "The floor needs " + missing.size() + " more " + base.getKey().getKey().replace('_', ' ') + ": "
                     + AltarShape.describe(missing.getFirst()) + " of the centre.";
         }
-        return AltarShape.hasBell(centreBlock) ? null : "There is no bell within " + AltarShape.BELL_REACH + " blocks of the centre.";
+        return null;
     }
 }

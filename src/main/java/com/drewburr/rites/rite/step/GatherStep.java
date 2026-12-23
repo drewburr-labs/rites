@@ -8,12 +8,15 @@ import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
-/** Everyone steps in to the altar, as the gear will draw things in, and the caller rings the bell to close. */
+/** Everyone steps in to the altar, as the gear will draw things in, and stays for a moment. */
 public final class GatherStep implements Step {
     private static final double CLOSE = 2.8;
     private static final double VILLAGER_PLACE = 1.8;
 
+    private static final int STAY = 40;
+
     private final int seconds;
+    private int stayed;
 
     public GatherStep(int seconds) {
         this.seconds = seconds;
@@ -29,12 +32,12 @@ public final class GatherStep implements Step {
         if (!isClose(session, player)) {
             return "Be drawn in.";
         }
-        return player.equals(session.caller()) ? "End it as it began." : "Stay close.";
+        return "Stay close.";
     }
 
     @Override
     public String describe(Rite rite) {
-        return "Everyone steps in to the altar, then the caller rings the bell (" + seconds + "s)";
+        return "Everyone steps in to the altar and stays (" + seconds + "s)";
     }
 
     @Override
@@ -44,7 +47,7 @@ public final class GatherStep implements Step {
 
     @Override
     public String instructions(Rite rite) {
-        return "Step in close to the " + RiteBook.name(rite.altar().centre()) + ", helpers too. Then ring the Bell.";
+        return "Step in close to the " + RiteBook.name(rite.altar().centre()) + ", helpers too, and stay there.";
     }
 
     @Override
@@ -66,20 +69,12 @@ public final class GatherStep implements Step {
     @Override
     public Result tick(RiteSession session) {
         session.drawOfferings(0.8);
-        return Result.CONTINUE;
-    }
-
-    @Override
-    public Result onBell(RiteSession session) {
         boolean allIn = isClose(session, session.caller());
         for (Bearer bearer : session.bearers()) {
             allIn &= !bearer.isWandering() && isClose(session, bearer.entity());
         }
-        if (!allIn) {
-            session.tell(session.caller(), "Not everyone has been drawn in.");
-            return Result.CONTINUE;
-        }
-        return Result.DONE;
+        stayed = allIn ? stayed + RiteSession.PERIOD : 0;
+        return stayed >= STAY ? Result.DONE : Result.CONTINUE;
     }
 
     static boolean isClose(RiteSession session, Entity entity) {

@@ -31,7 +31,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BellRingEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -45,7 +44,7 @@ public final class RiteManager implements Listener {
     private static final double POINT_REACH = 2.5;
     /** Says that the altar is fine and the world is not, without giving away what the rite waits for. */
     private static final String NOT_READY = "The ritual is not ready.";
-    public static final String NO_BOOK = "Hold the book of this rite when you ring.";
+    public static final String OTHER_BOOK = "This book belongs to another altar.";
     /** Clients repeat a click every 4 ticks while the button is held. Clicks closer than this are one click. */
     private static final int HELD_CLICK_TICKS = 8;
 
@@ -55,7 +54,7 @@ public final class RiteManager implements Listener {
     private final Set<UUID> strikes = new HashSet<>();
     private final Map<UUID, Integer> layClicks = new HashMap<>();
     private final Map<UUID, Integer> takeClicks = new HashMap<>();
-    private final Map<UUID, Integer> bellClicks = new HashMap<>();
+    private final Map<UUID, Integer> bookClicks = new HashMap<>();
     private Map<String, Rite> rites = Map.of();
 
     public RiteManager(JavaPlugin plugin, Relics relics) {
@@ -143,7 +142,8 @@ public final class RiteManager implements Listener {
                 }
             }
         }
-        if (mainHand && onCentre(event.getPlayer(), block)) {
+        if (mainHand ? onCentre(event.getPlayer(), block)
+                : isCentre(block.getType()) && RiteBook.isBook(event.getPlayer().getInventory().getItemInMainHand())) {
             use(event);
         } else if (event.getItem() != null && isWaitingPedestal(block)) {
             // Otherwise the gift would be placed on the pedestal like any other block.
@@ -205,6 +205,19 @@ public final class RiteManager implements Listener {
             return true;
         }
         for (Rite rite : rites.values()) {
+            if (rite.altar().centre() == centre.getType() && RiteBook.isAbout(held, rite.id(), rite.name())) {
+                if (!isHeld(bookClicks, player, now)) {
+                    bookClicks.put(player.getUniqueId(), now);
+                    begin(rite, player, centre);
+                }
+                return true;
+            }
+        }
+        if (RiteBook.isBook(held)) {
+            whisper(player, OTHER_BOOK);
+            return true;
+        }
+        for (Rite rite : rites.values()) {
             if (rite.altar().centre() != centre.getType() || !rite.enchantment().canEnchantItem(held) || held.getAmount() != 1) {
                 continue;
             }
@@ -223,9 +236,7 @@ public final class RiteManager implements Listener {
                 layClicks.put(player.getUniqueId(), now);
                 relics.layGear(centre, held.clone(), gear.size());
                 player.getInventory().setItemInMainHand(null);
-                if (!isReady(rite, centre)) {
-                    whisper(player, NOT_READY);
-                }
+                whisper(player, isReady(rite, centre) ? "It waits for its book." : NOT_READY);
                 centre.getWorld().playSound(centre.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 1, 0.7f);
             }
             return true;
@@ -241,7 +252,7 @@ public final class RiteManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         layClicks.remove(event.getPlayer().getUniqueId());
         takeClicks.remove(event.getPlayer().getUniqueId());
-        bellClicks.remove(event.getPlayer().getUniqueId());
+        bookClicks.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -256,67 +267,9 @@ public final class RiteManager implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onBell(BellRingEvent event) {
-        if (!(event.getEntity() instanceof Player player)) {
-            return;
-        }
-        // A held button rings again and again, and a second ring would break the rite the first one opened.
-        int now = plugin.getServer().getCurrentTick();
-        if (isHeld(bellClicks, player, now)) {
-            return;
-        }
-        bellClicks.put(player.getUniqueId(), now);
-        List<Block> centres = findCentres(event.getBlock());
-        for (Block centre : centres) {
-            RiteSession session = sessions.get(centre);
-            if (session != null && !session.isOver()) {
-                if (player.equals(session.caller())) {
-                    session.onBell();
-                }
-                return;
-            }
-        }
-        for (Rite rite : rites.values()) {
-            if (RiteBook.isHeldBy(player, rite.id(), rite.name())) {
-                begin(rite, player, centres.stream().filter(centre -> centre.getType() == rite.altar().centre()).toList());
-                return;
-            }
-        }
-        for (Block centre : centres) {
-            List<ItemDisplay> gear = relics.gearOn(centre);
-            if (!gear.isEmpty() && rites.values().stream().anyMatch(rite -> rite.altar().isComplete(centre) && accepts(rite, gear.getFirst().getItemStack()))) {
-                whisper(player, NO_BOOK);
-                return;
-            }
-        }
-    }
-
-    /** Every block in reach of this bell that could be the centre of an altar. */
-    private List<Block> findCentres(Block bell) {
-        List<Block> centres = new ArrayList<>();
-        int reach = AltarShape.BELL_REACH;
-        for (int x = -reach; x <= reach; x++) {
-            for (int y = -reach; y <= 1; y++) {
-                for (int z = -reach; z <= reach; z++) {
-                    if (isCentre(bell.getRelative(x, y, z).getType())) {
-                        centres.add(bell.getRelative(x, y, z));
-                    }
-                }
-            }
-        }
-        return centres;
-    }
-
-    /** Begins a rite for someone who holds its book, or tells them everything that is missing. */
-    private void begin(Rite rite, Player caller, List<Block> centres) {
+    /** Begins a rite for someone who uses its book, or tells them everything that is missing. */
+    private void begin(Rite rite, Player caller, Block centre) {
         String heart = RiteBook.name(rite.altar().centre());
-        if (centres.isEmpty()) {
-            Checklist.tell(caller, rite.name(), List.of("No " + heart + " within " + AltarShape.BELL_REACH + " blocks of the Bell."));
-            return;
-        }
-        // Of several, the one that is in use.
-        Block centre = centres.stream().filter(block -> !relics.gearOn(block).isEmpty()).findFirst().orElse(centres.getFirst());
         List<ItemDisplay> gear = relics.gearOn(centre);
         List<String> problems = new ArrayList<>(rite.altar().findProblems(centre));
         if (gear.isEmpty()) {
@@ -355,7 +308,7 @@ public final class RiteManager implements Listener {
         session.open();
     }
 
-    /** Whoever stands by a pedestal at the opening bell bears that point. Players come before villagers. */
+    /** Whoever stands by a pedestal when it begins bears that point. Players come before villagers. */
     private Map<Point, Bearer> findBearers(Rite rite, Block centre, Player caller) {
         Map<Point, Bearer> bearers = new EnumMap<>(Point.class);
         Set<LivingEntity> taken = new HashSet<>();

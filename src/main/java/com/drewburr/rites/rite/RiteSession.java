@@ -23,7 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.inventory.ItemStack;
 
-/** One performance of a rite, from the opening bell to its answer. */
+/** One performance of a rite, from its beginning to its answer. */
 public final class RiteSession {
     public static final int PERIOD = 2;
     private static final int ANSWER_DELAY = 60;
@@ -70,6 +70,7 @@ public final class RiteSession {
                 bearer.sendTo(bearer.villager().getLocation());
             }
         }
+        Toll.ring(centre);
         audience.forEach(player -> player.showBossBar(bar));
         nextStep();
     }
@@ -203,12 +204,6 @@ public final class RiteSession {
             for (Point point : offered.keySet()) {
                 centre.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, offered.get(point).getLocation(), 4, 0.2, 0.2, 0.2, 0.02);
             }
-        }
-    }
-
-    void onBell() {
-        if (!answering && !over) {
-            handle(step.onBell(this));
         }
     }
 

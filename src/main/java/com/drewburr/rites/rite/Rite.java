@@ -33,10 +33,10 @@ public record Rite(
         List<String> lines = new ArrayList<>();
         lines.add("Altar: " + altar.centre().getKey().getKey() + " centre, four pedestals " + altar.radius()
                 + " blocks out, on a round floor of " + AltarShape.floor(altar.radius()).size() + " "
-                + altar.base().getKey().getKey() + ", bell within " + AltarShape.BELL_REACH);
+                + altar.base().getKey().getKey());
         beginConditions.forEach(condition -> lines.add("To begin: " + condition.spec()));
         throughoutConditions.forEach(condition -> lines.add("Throughout: " + condition.spec()));
-        lines.add("Lay the gear on the centre and ring the bell, holding the book of the rite");
+        lines.add("Lay the gear on the centre, then use the book of the rite on it");
         steps.forEach(step -> lines.add(step.get().describe(this)));
         return lines;
     }

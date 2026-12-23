@@ -47,11 +47,6 @@ public interface Step {
         return Result.CONTINUE;
     }
 
-    /** The caller rang the bell. Out of turn, that breaks the rite. */
-    default Result onBell(RiteSession session) {
-        return Result.broken("The bell spoke out of turn.");
-    }
-
     default Result onPedestal(RiteSession session, Player player, Point point) {
         return Result.CONTINUE;
     }

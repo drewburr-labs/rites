@@ -7,10 +7,8 @@ import java.util.Set;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 
-/** A centre block ringed by four pedestals on a round floor, with a bell in reach of the centre. */
+/** A centre block ringed by four pedestals on a round floor. */
 public record AltarShape(Material centre, Set<Material> pedestals, Material base, int radius) {
-    public static final int BELL_REACH = 2;
-
     /** One block of the floor, counted from the centre. */
     public record Tile(int x, int z) {}
 
@@ -71,7 +69,7 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
             return "The floor needs " + missing.size() + " more " + base.getKey().getKey().replace('_', ' ') + ": "
                     + describe(missing.getFirst()) + " of the centre.";
         }
-        return hasBell(centreBlock) ? null : "There is no bell within " + BELL_REACH + " blocks of the centre.";
+        return null;
     }
 
     /** Everything wrong with this altar, for someone who knows what it should be. */
@@ -117,19 +115,6 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
         for (Point point : Point.values()) {
             if (pedestals.contains(point.from(centreBlock, radius).getType())) {
                 return true;
-            }
-        }
-        return false;
-    }
-
-    public static boolean hasBell(Block centreBlock) {
-        for (int x = -BELL_REACH; x <= BELL_REACH; x++) {
-            for (int y = -1; y <= BELL_REACH; y++) {
-                for (int z = -BELL_REACH; z <= BELL_REACH; z++) {
-                    if (centreBlock.getRelative(x, y, z).getType() == Material.BELL) {
-                        return true;
-                    }
-                }
             }
         }
         return false;

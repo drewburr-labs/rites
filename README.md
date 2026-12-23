@@ -24,25 +24,25 @@ Pages only appear in chests nobody has opened yet, so existing worlds have them 
 
 The altar is the same for every page:
 
-- A lectern, with a bell within two blocks of it
+- A lectern
 - Four bookshelves level with the lectern, each four blocks from it to the north, east, south and west
 - A candle on top of each, of any color
 
 It has to be dark, with a light level of 4 or less around the lectern. Outdoors that means night, and in a closed room any time will do.
 
 1. Right-click the lectern with the page.
-2. Ring the bell while holding an empty book and quill, which is used up.
+2. Use an empty book and quill on it, which is used up.
 3. Watch the candles light up, one after another.
 4. Walk to them and right-click them in the same order. There are three rounds, of three, four and five flames.
-5. Ring the bell.
+5. Bow: sneak by the lectern and look down at it for 3 seconds.
 
 The page becomes the book. A mistake, taking too long or walking away costs the book and quill, but never the page.
 
 ## Beginning a rite
 
-Whoever rings the opening bell has to hold the book of that rite, in either hand. It isn't used up, and players can copy it. Everyone else can take part without one, and the closing bell needs none. The game doesn't let anyone ring a bell while sneaking with something in either hand, so stand up first.
+Right-click the centre of the altar with the book of that rite. It isn't used up, and players can copy it. Everyone else can take part without one. A deep toll tells everyone nearby that a rite has begun.
 
-If something is missing, the bell lists all of it for whoever holds the book: blocks, offerings, and what the sky should look like. Without the book it says nothing about that.
+If something is missing, the book lists all of it: blocks, offerings, and what the sky should look like. Nothing is taken until everything is right.
 
 ## The Calling
 
@@ -50,7 +50,7 @@ Grants **Magnet**, which draws dropped items to you. It fits chestplates and has
 
 ### The altar
 
-- A lodestone, with a bell within two blocks of it
+- A lodestone
 - Four pedestals, each four blocks from the lodestone to the north, east, south and west: chiseled copper, level with the lodestone
 - A round floor of 68 iron blocks, level with the ground, reaching from pedestal to pedestal
 - Open sky above
@@ -59,16 +59,16 @@ The rows of the floor, from north to south, are 5, 7, 9, 9, 9, 9, 9, 7 and 5 blo
 
 ### The rite
 
-1. During a thunderstorm, lay a chestplate on the lodestone and ring the bell, holding the book.
+1. During a thunderstorm, lay a chestplate on the lodestone, then use the book on it.
 2. Give the offerings in order: 16 iron blocks to the north, 16 copper blocks to the east, 8 gold blocks to the south, 16 redstone blocks to the west.
 3. Walk three laps around the altar sunwise (north to east).
-4. Step in to the altar and ring the bell.
+4. Bow: sneak close to the lodestone and look down at it for 5 seconds. Helpers bow too. Once your head is lowered, looking up or away breaks the rite.
 
 Lightning strikes and the chestplate is bound. Take it back with an empty hand.
 
 If the lodestone won't take the chestplate, the message above your hotbar says which part of the altar is wrong.
 
-A wrong or late act breaks the rite, and so does leaving the circle, ringing the bell out of turn or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits someone in the circle instead. The armor always survives. Items that are no part of the rite are refused and break nothing.
+A wrong or late act breaks the rite, and so does leaving the circle or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits someone in the circle instead. The armor always survives. Items that are no part of the rite are refused and break nothing.
 
 ## The Vigil
 
@@ -76,19 +76,18 @@ Grants **Night Sight**, permanent night vision while worn. It fits helmets and h
 
 ### The altar
 
-- Tinted glass, with a bell within two blocks of it
+- Tinted glass
 - Four pedestals, placed as in The Calling: unlit candles of any color, level with the glass
 - A round floor of 68 polished blackstone, level with the ground
 - Open sky above, and no light from any block within 12 blocks
 
 ### The rite
 
-1. On the night of a new moon, lay a helmet on the glass and ring the bell, holding the book.
+1. On the night of a new moon, lay a helmet on the glass, then use the book on it.
 2. Give the offerings in order: 16 golden apples to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
 3. Light the candles in the same order, with flint and steel or a fire charge.
 4. Keep watch. Each candle in turn burns for 40 seconds, then chimes and turns blue. Only then, put it out with a click.
 5. In the dark, sneak beside the altar and look down at the glass for 15 seconds. Light nearby or anyone standing up starts this again. Once your head has been lowered for a second, looking up, straight ahead or away from the glass breaks the rite.
-6. Ring the bell.
 
 The candles light themselves and the helmet is bound.
 
@@ -100,7 +99,7 @@ Grants **more hearts, for good**, to everyone who takes part. You keep them when
 
 ### The altar
 
-- Crying obsidian, with a bell within two blocks of it
+- Crying obsidian
 - A diamond floor of red nether bricks, level with the ground
 - A cauldron at each of its four points, level with the crying obsidian
 
@@ -116,10 +115,10 @@ The larger the diamond, the more hearts and the worse the monsters. The number o
 ### The rite
 
 1. Put the offerings on the cauldrons: 1 totem of undying to the north, 4 to 10 ghast tears to the east, 1 to 4 wither skeleton skulls to the south, 1 to 4 echo shards to the west. Larger diamonds take more. Take your time: a wrong gift is refused, and an empty hand takes one back.
-2. At night, everyone steps inside without armor or shields, and one of you rings the bell, holding the book. If everything is right, the bell takes the offerings and the rite begins. If not, it says why and nothing is lost.
+2. At night, everyone steps inside without armor or shields, and one of you uses the book on the crying obsidian. If everything is right, that takes the offerings and the rite begins. If not, it says why and nothing is lost.
 3. One cauldron glows, starting in the north. Everyone right-clicks it with a sword or an axe. Each cut lowers your maximum by a heart and a half until the end, and always costs at least half a heart.
 4. Step back. Three seconds after the last cut, monsters rise around that cauldron. Kill them all, and the next cauldron glows.
-5. After the fourth wave, ring the bell.
+5. When the last monster of the fourth wave dies, it is done.
 
 Nothing heals you during the rite. The monsters can't leave the diamond, drop nothing, harm no blocks, and ignore everyone outside. They hit as hard as on normal difficulty, whatever yours is, unless you change `monster-damage`.
 
@@ -135,7 +134,7 @@ Watching from outside is safe. Stepping inside hurts more every second and kills
 
 This is about The Calling and The Vigil.
 
-Whoever stands by a pedestal at the opening bell becomes its bearer. Players make the offering, and tend the candle, at their own point. The caller does the rest. Everyone has to step in to the altar at the end.
+Whoever stands by a pedestal when it begins becomes its bearer. Players make the offering, and tend the candle, at their own point. The caller does the rest. Everyone has to step in to the altar at the end, and players bow.
 
 Villagers can stand in for players if the caller has traded with them and their profession suits the offering:
 
@@ -156,7 +155,7 @@ Put the jar in the server's `plugins` folder and restart. The plugin adds real e
 
 `plugins/Rites/config.yml` sets the altar, conditions, offerings and timings of each rite. The Tithe has its own section, with the waves for each size. You can add a rite by combining the same pieces.
 
-Conditions can be required at the opening bell (`begin`) or for the whole rite (`throughout`):
+Conditions can be required to begin (`begin`) or for the whole rite (`throughout`):
 
 | Condition | Meaning |
 |---|---|
