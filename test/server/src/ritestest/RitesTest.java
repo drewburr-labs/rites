@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -35,6 +36,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
 
@@ -81,6 +83,15 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("conditions", this::conditions);
                 fresh("magnet is only available from rites", this::sources);
                 fresh("a quiet sky refuses the rite", this::quietSky);
+                fresh("a client's click lays gear", this::clientClick);
+                fresh("a held click lays gear once", this::heldLay);
+                fresh("a held click takes gear once", this::heldTake);
+                fresh("a held click on the bell rings once", this::heldBell);
+                fresh("a click never leaves the client guessing about armor", this::noGhostArmor);
+                fresh("a chestplate goes from I to II while another is worn", this::twoChestplates);
+                fresh("the altar names what is wrong", this::altarProblems);
+                fresh("commands list the rites", this::commands);
+                fresh("the book explains the rite", this::book);
                 fresh("solo rite", this::solo);
                 fresh("second performance reaches level II", this::levelTwo);
                 fresh("holding the button is no mistake", this::heldButton);
@@ -98,7 +109,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("breaking the altar drops the gear", this::brokenAltar);
                 fresh("reload mid-rite returns the offerings", this::reload);
                 fresh("nitwit wanders and is fetched", this::nitwit);
-                fresh("lay gear before a restart", this::beforeRestart);
+                // Never filtered out, because the second boot depends on it.
+                reset();
+                scenario("lay gear before a restart", this::beforeRestart);
                 Files.writeString(marker, "");
             }
         } catch (Exception e) {
@@ -168,10 +181,172 @@ public final class RitesTest extends JavaPlugin implements Listener {
 
     private void quietSky() throws Exception {
         weather(false);
+        sync(() -> {
+            ann.clearReceived();
+            return null;
+        });
         lay(ann, Material.DIAMOND_HELMET);
+        whispered("The ritual is not ready.");
         bell(ann);
+        whispered("The ritual is not ready.");
         gift(ann, 0, 64);
         check(displays() == 1 && gear().size() == 1, "only the gear should be on the altar");
+    }
+
+    private void clientClick() throws Exception {
+        pause(20);
+        hand(ann, new ItemStack(Material.DIAMOND_HELMET));
+        clientClicks(1);
+        check(gear().size() == 1, "gear should be on the altar");
+        pause(20);
+        clientClicks(1);
+        check(gear().isEmpty() && held(ann).getType() == Material.DIAMOND_HELMET, "a second click should take it back");
+    }
+
+    /** Clients repeat a click every four ticks while the button is held. */
+    private void heldLay() throws Exception {
+        pause(20);
+        hand(ann, new ItemStack(Material.DIAMOND_HELMET));
+        clientClicks(2);
+        check(gear().size() == 1, "gear should still be on the altar after 2 clicks");
+        clientClicks(4);
+        check(gear().size() == 1, "gear should still be on the altar after 6 clicks");
+    }
+
+    private void clientClicks(int times) throws Exception {
+        for (int i = 0; i < times; i++) {
+            sync(() -> {
+                ann.clickLikeAClient(centre);
+                return null;
+            });
+            pause(4);
+        }
+    }
+
+    private void heldTake() throws Exception {
+        lay(ann, Material.DIAMOND_HELMET);
+        pause(20);
+        clientClicks(4);
+        check(gear().isEmpty() && held(ann).getType() == Material.DIAMOND_HELMET, "the helmet should stay in hand");
+    }
+
+    private void heldBell() throws Exception {
+        lay(ann, Material.DIAMOND_HELMET);
+        for (int i = 0; i < 5; i++) {
+            bell(ann);
+        }
+        gift(ann, 0, 64);
+        check(displays() == 2, "the rite should have begun and still be going");
+    }
+
+    /** A client assumes that clicking with armor swaps it with what is worn, unless the server says otherwise. */
+    private void noGhostArmor() throws Exception {
+        int chestSlot = 6;
+        pause(20);
+        sync(() -> {
+            ann.bukkit.getInventory().setChestplate(magnetic(Material.DIAMOND_CHESTPLATE, 1));
+            return null;
+        });
+        hand(ann, new ItemStack(Material.DIAMOND_CHESTPLATE));
+        pause(5);
+        sync(() -> {
+            ann.clearReceived();
+            ann.clickLikeAClient(centre);
+            return null;
+        });
+        pause(3);
+        check(level(gear().getFirst()) == 0, "the held chestplate should be laid, not the worn one");
+        check(sync(() -> level(ann.bukkit.getInventory().getChestplate())) == 1, "the worn chestplate should stay on");
+        check(sync(() -> ann.wasToldAboutSlot(chestSlot)), "the client was not told what is worn");
+    }
+
+    private void twoChestplates() throws Exception {
+        pause(20);
+        sync(() -> {
+            ann.bukkit.getInventory().setChestplate(new ItemStack(Material.DIAMOND_CHESTPLATE));
+            return null;
+        });
+        hand(ann, new ItemStack(Material.DIAMOND_CHESTPLATE));
+        for (int expected = 1; expected <= 2; expected++) {
+            clientClicks(1);
+            check(gear().size() == 1, "chestplate should be laid");
+            perform(ann, 1);
+            hand(ann, null);
+            pause(10);
+            clientClicks(1);
+            pause(10);
+            ItemStack back = held(ann);
+            check(level(back) == expected, "expected level " + expected + ", got " + back);
+        }
+    }
+
+    private void altarProblems() throws Exception {
+        AltarShape shape = rite().altar();
+        sync(() -> {
+            check(shape.findProblem(centre) == null, "should be complete");
+            pedestal(1).getRelative(0, -1, 0).setType(Material.STONE);
+            check(shape.findProblem(centre).contains("east pedestal does not stand on iron block"), shape.findProblem(centre));
+            pedestal(0).setType(Material.AIR);
+            check(shape.findProblem(centre).contains("north pedestal is missing"), shape.findProblem(centre));
+            pedestal(0).setType(Material.CHISELED_COPPER);
+            pedestal(1).getRelative(0, -1, 0).setType(Material.IRON_BLOCK);
+            centre.getRelative(1, 0, 1).setType(Material.AIR);
+            check(shape.findProblem(centre).contains("no bell"), shape.findProblem(centre));
+            return null;
+        });
+        lay(ann, Material.DIAMOND_HELMET);
+        check(displays() == 0 && held(ann).getType() == Material.DIAMOND_HELMET, "an unfinished altar should not take gear");
+    }
+
+    private void commands() throws Exception {
+        for (String command : List.of("rites", "rites about", "rites about calling")) {
+            List<String> lines = new ArrayList<>();
+            sync(() -> Bukkit.dispatchCommand(Bukkit.createCommandSender(message -> lines.add(
+                    PlainTextComponentSerializer.plainText().serialize(message))), command));
+            check(lines.size() > 1 && lines.toString().contains("The Calling"), command + " said " + lines);
+        }
+    }
+
+    private void book() throws Exception {
+        sync(() -> {
+            ann.bukkit.setOp(true);
+            return Bukkit.dispatchCommand(ann.bukkit, "rites book");
+        });
+        ItemStack book = held(ann);
+        sync(() -> {
+            ann.bukkit.setOp(false);
+            return null;
+        });
+        check(book.getType() == Material.WRITTEN_BOOK, "should hold a book, got " + book);
+        BookMeta meta = (BookMeta) book.getItemMeta();
+        StringBuilder text = new StringBuilder();
+        for (int i = 1; i <= meta.getPageCount(); i++) {
+            String page = PlainTextComponentSerializer.plainText().serialize(meta.page(i));
+            getSLF4JLogger().info("BOOK page {} ({} lines)\n{}", i, lines(page), page);
+            check(lines(page) <= 14, "page " + i + " is too long: " + lines(page) + " lines");
+            text.append(page).append('\n');
+        }
+        for (String expected : List.of("Magnet", "Lodestone", "Chiseled Copper", "Iron Block", "thunderstorm", "North: 16 Iron Block",
+                "West: 16 Redstone Block", "3 laps", "ring the Bell")) {
+            check(text.toString().contains(expected), "the book should mention " + expected);
+        }
+    }
+
+    /** Lines a page takes at 18 characters, a little less than the client usually fits. */
+    private static int lines(String page) {
+        int lines = 0;
+        for (String paragraph : page.split("\n", -1)) {
+            int width = 0;
+            lines++;
+            for (String word : paragraph.split(" ")) {
+                if (width > 0 && width + 1 + word.length() > 18) {
+                    lines++;
+                    width = 0;
+                }
+                width += word.length() + (width > 0 ? 1 : 0);
+            }
+        }
+        return lines;
     }
 
     private void solo() throws Exception {
@@ -197,8 +372,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
         click(ann, centre);
         perform(ann, 1);
         check(level(gear().getFirst()) == 2, "boots should have Magnet II");
+        sync(() -> {
+            ann.clearReceived();
+            return null;
+        });
         hand(ann, magnetic(Material.IRON_BOOTS, 3));
         click(ann, centre);
+        whispered("This piece is already at its full strength.");
         check(gear().size() == 1, "level III gear should be refused");
     }
 
@@ -273,6 +453,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         lay(ann, Material.DIAMOND_HELMET);
         bell(ann);
         gift(ann, 0, 16);
+        pause(10);
         bell(ann);
         broken(1);
     }
@@ -496,6 +677,18 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(2);
     }
 
+    /** Checks the latest message above Ann's hotbar, and forgets it. */
+    private void whispered(String expected) throws Exception {
+        // The server sends packets at the end of a tick, not as soon as they are written.
+        pause(2);
+        List<String> whispers = sync(() -> {
+            List<String> heard = ann.whispers();
+            ann.clearReceived();
+            return heard;
+        });
+        check(!whispers.isEmpty() && whispers.getLast().equals(expected), "expected \"" + expected + "\", got " + whispers);
+    }
+
     private void lay(FakePlayer player, Material material) throws Exception {
         hand(player, new ItemStack(material));
         click(player, centre);
@@ -661,6 +854,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
     }
 
     private void fresh(String name, Scenario scenario) throws Exception {
+        String only = System.getenv("RITES_ONLY");
+        if (only != null && !name.matches(only)) {
+            return;
+        }
         reset();
         scenario(name, scenario);
     }

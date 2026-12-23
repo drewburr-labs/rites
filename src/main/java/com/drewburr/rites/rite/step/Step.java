@@ -30,6 +30,17 @@ public interface Step {
     /** The plain instruction, for administrators. */
     String describe(Rite rite);
 
+    /** The heading of this act's page in the book. */
+    String title();
+
+    /** What to do, for this act's page in the book. */
+    String instructions(Rite rite);
+
+    /** Whether the time allowed starts again for each part of the act. */
+    default boolean isTimedPerPart() {
+        return false;
+    }
+
     default void begin(RiteSession session) {}
 
     default Result tick(RiteSession session) {

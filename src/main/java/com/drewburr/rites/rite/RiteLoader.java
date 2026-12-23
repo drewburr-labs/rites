@@ -8,9 +8,9 @@ import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,7 +46,8 @@ public final class RiteLoader {
 
     private static Rite read(String id, ConfigurationSection config) {
         ConfigurationSection altar = require(config, "altar");
-        Set<Material> pedestals = EnumSet.noneOf(Material.class);
+        // In the configured order, because the book names the first.
+        Set<Material> pedestals = new LinkedHashSet<>();
         altar.getStringList("pedestals").forEach(name -> pedestals.add(block(name)));
         int radius = altar.getInt("radius", 4);
         if (pedestals.isEmpty() || radius < 3 || radius > 12) {

@@ -2,12 +2,21 @@ package ritestest;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.papermc.paper.entity.LookAnchor;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,15 +33,18 @@ import org.bukkit.entity.Player;
 final class FakePlayer {
     final ServerPlayer handle;
     final Player bukkit;
+    private final EmbeddedChannel channel;
+    private int sequence;
 
     FakePlayer(String name, Location location) {
         MinecraftServer server = MinecraftServer.getServer();
         GameProfile profile = new GameProfile(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), name);
         handle = new ServerPlayer(server, ((CraftWorld) location.getWorld()).getHandle(), profile, ClientInformation.createDefault());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
-        new EmbeddedChannel(connection);
+        channel = new EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, handle, CommonListenerCookie.createInitial(profile, false));
         bukkit = handle.getBukkitEntity();
+        handle.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         bukkit.teleport(location);
     }
 
@@ -40,6 +52,57 @@ final class FakePlayer {
         BlockPos pos = new BlockPos(block.getX(), block.getY(), block.getZ());
         handle.gameMode.useItemOn(handle, handle.level(), handle.getMainHandItem(), InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false));
+    }
+
+    /** The packets a client sends for one right-click on a block that has no use of its own. */
+    void clickLikeAClient(Block block) {
+        BlockPos pos = new BlockPos(block.getX(), block.getY(), block.getZ());
+        confirmPosition();
+        // The server checks what the player is looking at, so look at the block as a real player would.
+        bukkit.lookAt(block.getLocation().toCenterLocation(), LookAnchor.EYES);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0, -0.5), Direction.NORTH, pos, false);
+        for (InteractionHand hand : InteractionHand.values()) {
+            boolean empty = handle.getItemInHand(hand).isEmpty();
+            handle.connection.handleUseItemOn(new ServerboundUseItemOnPacket(hand, hit, ++sequence));
+            if (!empty) {
+                handle.connection.handleUseItem(new ServerboundUseItemPacket(hand, ++sequence, handle.getYRot(), handle.getXRot()));
+            }
+        }
+    }
+
+    /** Forgets everything the server has sent so far. */
+    void clearReceived() {
+        channel.runPendingTasks();
+        channel.outboundMessages().clear();
+    }
+
+    /** The messages shown above the hotbar since the last clear. */
+    List<String> whispers() {
+        channel.runPendingTasks();
+        return channel.outboundMessages().stream()
+                .filter(ClientboundSetActionBarTextPacket.class::isInstance)
+                .map(message -> ((ClientboundSetActionBarTextPacket) message).text().getString()).toList();
+    }
+
+    /** Whether the server has told the client what is really in this inventory slot. */
+    boolean wasToldAboutSlot(int slot) {
+        channel.runPendingTasks();
+        return channel.outboundMessages().stream().anyMatch(message -> switch (message) {
+            case ClientboundContainerSetContentPacket all -> all.containerId() == 0;
+            case ClientboundContainerSetSlotPacket one -> one.getContainerId() == 0 && one.getSlot() == slot;
+            default -> false;
+        });
+    }
+
+    /** The server ignores clicks until the client confirms where it was last teleported. */
+    private void confirmPosition() {
+        try {
+            Field awaiting = handle.connection.getClass().getDeclaredField("awaitingPositionFromClient");
+            awaiting.setAccessible(true);
+            awaiting.set(handle.connection, null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     void leave() {

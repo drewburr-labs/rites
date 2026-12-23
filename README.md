@@ -6,7 +6,7 @@ Each rite is a sequence of acts that resembles what it grants. It takes place at
 
 Works on Paper 26.3 and 26.4 with unmodified clients.
 
-> **Spoilers below.** Players see only hints in the game, so you may want them to work the rite out.
+> **Spoilers below.** Players see only hints in the game, so you may want them to work the rite out. To hand someone the instructions, use `/rites book`.
 
 ## The Calling
 
@@ -26,6 +26,8 @@ Grants **Magnet**, which draws dropped items to you. It fits any armor piece and
 4. Step in to the altar and ring the bell.
 
 Lightning strikes and the armor is bound. Take it back with an empty hand.
+
+If the lodestone won't take the armor, the message above your hotbar says which part of the altar is wrong.
 
 A wrong or late act breaks the rite, and so does leaving the circle, ringing the bell out of turn or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits someone in the circle instead. The armor always survives.
 
@@ -73,7 +75,9 @@ Conditions can be required at the opening bell (`begin`) or for the whole rite (
 
 | Command | Permission | Default |
 |---|---|---|
+| `/rites`: list the rites | `rites.about` | op |
 | `/rites about <rite>`: full instructions for a rite | `rites.about` | op |
+| `/rites book [rite]`: get a book that explains a rite step by step | `rites.book` | op |
 | `/rites reload`: reload the configuration | `rites.reload` | op |
 
 ## Building

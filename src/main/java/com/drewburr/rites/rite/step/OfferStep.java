@@ -4,6 +4,7 @@ import com.drewburr.rites.rite.Bearer;
 import com.drewburr.rites.rite.Offering;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Rite;
+import com.drewburr.rites.rite.RiteBook;
 import com.drewburr.rites.rite.RiteSession;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,25 @@ public final class OfferStep implements Step {
         rite.offerings().forEach((point, offering) ->
                 gifts.add(point.label() + " " + offering.amount() + " " + offering.item().getKey().getKey()));
         return "Offer, in order, " + String.join(", ", gifts) + " (" + seconds + "s each)";
+    }
+
+    @Override
+    public String title() {
+        return "The offerings";
+    }
+
+    @Override
+    public String instructions(Rite rite) {
+        List<String> gifts = new ArrayList<>();
+        rite.offerings().forEach((point, offering) -> gifts.add(
+                Character.toUpperCase(point.label().charAt(0)) + point.label().substring(1) + ": "
+                        + offering.amount() + " " + RiteBook.name(offering.item())));
+        return "On the pedestals, in this order:\n" + String.join("\n", gifts);
+    }
+
+    @Override
+    public boolean isTimedPerPart() {
+        return true;
     }
 
     @Override

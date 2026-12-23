@@ -2,6 +2,7 @@ package com.drewburr.rites.rite.step;
 
 import com.drewburr.rites.rite.Bearer;
 import com.drewburr.rites.rite.Rite;
+import com.drewburr.rites.rite.RiteBook;
 import com.drewburr.rites.rite.RiteSession;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
@@ -34,6 +35,16 @@ public final class GatherStep implements Step {
     @Override
     public String describe(Rite rite) {
         return "Everyone steps in to the altar, then the caller rings the bell (" + seconds + "s)";
+    }
+
+    @Override
+    public String title() {
+        return "The closing";
+    }
+
+    @Override
+    public String instructions(Rite rite) {
+        return "Step in close to the " + RiteBook.name(rite.altar().centre()) + ", helpers too. Then ring the Bell.";
     }
 
     @Override

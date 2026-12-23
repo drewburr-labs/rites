@@ -32,6 +32,7 @@ import org.bukkit.event.block.BellRingEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -39,11 +40,18 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** Finds altars in the world, opens rites on them, and passes players' actions to the rite they are in. */
 public final class RiteManager implements Listener {
     private static final double POINT_REACH = 2.5;
+    /** Says that the altar is fine and the world is not, without giving away what the rite waits for. */
+    private static final String NOT_READY = "The ritual is not ready.";
+    /** Clients repeat a click every 4 ticks while the button is held. Clicks closer than this are one click. */
+    private static final int HELD_CLICK_TICKS = 8;
 
     private final JavaPlugin plugin;
     private final Relics relics;
     private final Map<Block, RiteSession> sessions = new HashMap<>();
     private final Set<UUID> strikes = new HashSet<>();
+    private final Map<UUID, Integer> layClicks = new HashMap<>();
+    private final Map<UUID, Integer> takeClicks = new HashMap<>();
+    private final Map<UUID, Integer> bellClicks = new HashMap<>();
     private Map<String, Rite> rites = Map.of();
 
     public RiteManager(JavaPlugin plugin, Relics relics) {
@@ -117,12 +125,12 @@ public final class RiteManager implements Listener {
                 continue;
             }
             if (block.equals(entry.getKey())) {
-                event.setCancelled(true);
+                use(event);
                 return;
             }
             for (Point point : Point.values()) {
                 if (block.equals(point.from(entry.getKey(), session.rite().altar().radius()))) {
-                    event.setCancelled(true);
+                    use(event);
                     if (mainHand) {
                         session.onPedestal(event.getPlayer(), point);
                     }
@@ -131,8 +139,22 @@ public final class RiteManager implements Listener {
             }
         }
         if (mainHand && onCentre(event.getPlayer(), block)) {
-            event.setCancelled(true);
+            use(event);
         }
+    }
+
+    /**
+     * Claims a click. Clients assume that using armor swaps it with what they wear, and show that until they
+     * are told otherwise, so tell them what they really have.
+     */
+    private void use(PlayerInteractEvent event) {
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (player.isOnline()) {
+                player.updateInventory();
+            }
+        });
     }
 
     /** Lays gear on, or takes it off, an altar at rest. Returns whether the click was used. */
@@ -142,32 +164,55 @@ public final class RiteManager implements Listener {
         }
         ItemStack held = player.getInventory().getItemInMainHand();
         List<ItemDisplay> gear = relics.gearOn(centre);
+        // Laying gear empties the hand and taking it fills it, so without this a held button would undo itself.
+        // Another piece in hand after laying one is a new click, however quick.
+        int now = plugin.getServer().getCurrentTick();
+        if (isHeld(takeClicks, player, now) || (held.isEmpty() && isHeld(layClicks, player, now))) {
+            return true;
+        }
         if (held.isEmpty()) {
             if (gear.isEmpty()) {
                 return false;
             }
+            takeClicks.put(player.getUniqueId(), now);
             relics.giveBack(gear.getLast(), player);
             centre.getWorld().playSound(centre.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 1, 1);
             return true;
         }
         for (Rite rite : rites.values()) {
-            if (!rite.enchantment().canEnchantItem(held) || held.getAmount() != 1 || !rite.altar().isBegun(centre)) {
+            if (rite.altar().centre() != centre.getType() || !rite.enchantment().canEnchantItem(held) || held.getAmount() != 1) {
                 continue;
             }
-            if (!rite.altar().isComplete(centre)) {
-                whisper(player, "Something is missing from the circle.");
+            String problem = rite.altar().findProblem(centre);
+            if (problem != null) {
+                whisper(player, problem);
+                if (!rite.altar().isBegun(centre)) {
+                    // Most likely just a lodestone, so let the click do what it normally would.
+                    continue;
+                }
             } else if (held.getEnchantmentLevel(rite.enchantment()) >= rite.enchantment().getMaxLevel()) {
-                whisper(player, "It can hold no more.");
+                whisper(player, "This piece is already at its full strength.");
             } else if (gear.size() >= rite.capacity().maxItems()) {
                 whisper(player, "The altar is full.");
             } else {
+                layClicks.put(player.getUniqueId(), now);
                 relics.layGear(centre, held.clone(), gear.size());
                 player.getInventory().setItemInMainHand(null);
+                if (!isReady(rite, centre)) {
+                    whisper(player, NOT_READY);
+                }
                 centre.getWorld().playSound(centre.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 1, 0.7f);
             }
             return true;
         }
         return false;
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        layClicks.remove(event.getPlayer().getUniqueId());
+        takeClicks.remove(event.getPlayer().getUniqueId());
+        bellClicks.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -187,6 +232,12 @@ public final class RiteManager implements Listener {
         if (!(event.getEntity() instanceof Player player)) {
             return;
         }
+        // A held button rings again and again, and a second ring would break the rite the first one opened.
+        int now = plugin.getServer().getCurrentTick();
+        if (isHeld(bellClicks, player, now)) {
+            return;
+        }
+        bellClicks.put(player.getUniqueId(), now);
         int reach = AltarShape.BELL_REACH;
         for (int x = -reach; x <= reach; x++) {
             for (int y = -reach; y <= 1; y++) {
@@ -226,12 +277,16 @@ public final class RiteManager implements Listener {
                 && item.getEnchantmentLevel(rite.enchantment()) < rite.enchantment().getMaxLevel();
     }
 
+    /** Whether the world around a complete altar allows the rite to begin. */
+    private static boolean isReady(Rite rite, Block centre) {
+        return Stream.concat(rite.beginConditions().stream(), rite.throughoutConditions().stream())
+                .allMatch(condition -> condition.isMet(centre, rite.altar()));
+    }
+
     private void open(Rite rite, Block centre, Player caller, List<ItemDisplay> gear) {
-        for (Condition condition : Stream.concat(rite.beginConditions().stream(), rite.throughoutConditions().stream()).toList()) {
-            if (!condition.isMet(centre, rite.altar())) {
-                whisper(caller, condition.refusal());
-                return;
-            }
+        if (!isReady(rite, centre)) {
+            whisper(caller, NOT_READY);
+            return;
         }
         Map<Point, Bearer> bearers = findBearers(rite, centre, caller);
         if (gear.size() > rite.capacity().items(bearers.size())) {
@@ -281,6 +336,16 @@ public final class RiteManager implements Listener {
         Reputation reputation = villager.getReputation(player.getUniqueId());
         return reputation != null && (reputation.getReputation(ReputationType.TRADING) > 0
                 || reputation.getReputation(ReputationType.MAJOR_POSITIVE) > 0);
+    }
+
+    /** Whether this click is only a repeat of the last one, from a button that is still down. */
+    private static boolean isHeld(Map<UUID, Integer> clicks, Player player, int now) {
+        Integer last = clicks.get(player.getUniqueId());
+        if (last == null || now - last >= HELD_CLICK_TICKS) {
+            return false;
+        }
+        clicks.put(player.getUniqueId(), now);
+        return true;
     }
 
     private static void whisper(Player player, String message) {

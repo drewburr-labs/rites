@@ -38,6 +38,17 @@ public final class WalkStep implements Step {
     }
 
     @Override
+    public String title() {
+        return "The walk";
+    }
+
+    @Override
+    public String instructions(Rite rite) {
+        return "Walk " + laps + (laps == 1 ? " lap" : " laps") + " around the altar: north, east, south, west."
+                + "\n\nKeep near the pedestals. Do not turn back.";
+    }
+
+    @Override
     public Result tick(RiteSession session) {
         Location offset = session.caller().getLocation().subtract(session.centre().getLocation().add(0.5, 0, 0.5));
         double distance = Math.hypot(offset.getX(), offset.getZ());

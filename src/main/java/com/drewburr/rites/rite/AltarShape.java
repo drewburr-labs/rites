@@ -9,15 +9,24 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
     public static final int BELL_REACH = 2;
 
     public boolean isComplete(Block centreBlock) {
-        if (centreBlock.getType() != centre || !hasBell(centreBlock)) {
-            return false;
+        return findProblem(centreBlock) == null;
+    }
+
+    /** The first thing wrong with this altar, in words for the player building it, or null if it is complete. */
+    public String findProblem(Block centreBlock) {
+        if (centreBlock.getType() != centre) {
+            return "The heart of the altar is missing.";
         }
         for (Point point : Point.values()) {
-            if (!hasPedestal(centreBlock, point)) {
-                return false;
+            Block top = point.from(centreBlock, radius);
+            if (!pedestals.contains(top.getType())) {
+                return "The " + point.label() + " pedestal is missing, " + radius + " blocks from the centre.";
+            }
+            if (top.getRelative(0, -1, 0).getType() != base) {
+                return "The " + point.label() + " pedestal does not stand on " + base.getKey().getKey().replace('_', ' ') + ".";
             }
         }
-        return true;
+        return hasBell(centreBlock) ? null : "There is no bell within " + BELL_REACH + " blocks of the centre.";
     }
 
     /** Whether someone has clearly started building this altar. */
@@ -26,16 +35,11 @@ public record AltarShape(Material centre, Set<Material> pedestals, Material base
             return false;
         }
         for (Point point : Point.values()) {
-            if (hasPedestal(centreBlock, point)) {
+            if (pedestals.contains(point.from(centreBlock, radius).getType())) {
                 return true;
             }
         }
         return false;
-    }
-
-    private boolean hasPedestal(Block centreBlock, Point point) {
-        Block top = point.from(centreBlock, radius);
-        return pedestals.contains(top.getType()) && top.getRelative(0, -1, 0).getType() == base;
     }
 
     private static boolean hasBell(Block centreBlock) {
