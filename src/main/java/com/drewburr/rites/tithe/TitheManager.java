@@ -6,6 +6,7 @@ import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Relics;
 import com.drewburr.rites.rite.RiteBook;
 import com.drewburr.rites.rite.RiteManager;
+import com.drewburr.rites.show.Stage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -78,6 +79,7 @@ public final class TitheManager implements Listener {
     private final JavaPlugin plugin;
     private final Fates fates;
     private final Relics relics;
+    private final Stage stage;
     private final NamespacedKey cutKey;
     private final NamespacedKey downKey;
     private final NamespacedKey damageKey;
@@ -86,7 +88,8 @@ public final class TitheManager implements Listener {
     private final Map<UUID, Click> giftClicks = new HashMap<>();
     private Tithe tithe;
 
-    public TitheManager(JavaPlugin plugin, Fates fates, Relics relics) {
+    public TitheManager(JavaPlugin plugin, Fates fates, Relics relics, Stage stage) {
+        this.stage = stage;
         this.plugin = plugin;
         this.fates = fates;
         this.relics = relics;
@@ -115,6 +118,10 @@ public final class TitheManager implements Listener {
 
     NamespacedKey damageKey() {
         return damageKey;
+    }
+
+    Stage stage() {
+        return stage;
     }
 
     NamespacedKey cutKey() {

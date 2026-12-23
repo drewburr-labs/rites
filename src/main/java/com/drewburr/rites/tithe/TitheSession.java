@@ -3,6 +3,8 @@ package com.drewburr.rites.tithe;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.RiteBook;
 import com.drewburr.rites.rite.Toll;
+import com.drewburr.rites.show.Show;
+import com.drewburr.rites.show.Style;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -77,6 +79,7 @@ public final class TitheSession {
     private final List<Projectile> missiles = new ArrayList<>();
     private final BossBar bar;
     private BlockDisplay glow;
+    private Show show;
 
     private Act act = Act.CUT;
     /** Which cauldron this is about, from 0. */
@@ -99,6 +102,7 @@ public final class TitheSession {
 
     void open() {
         Toll.ring(centre);
+        show = manager.stage().begin(Style.BLOOD, Tithe.ID, tithe.name(), centre, size.radius());
         for (Player player : online()) {
             player.showBossBar(bar);
             say(player, "The circle is closed. Nobody may join, and nobody may leave.", NamedTextColor.GRAY);
@@ -209,6 +213,7 @@ public final class TitheSession {
         risen = false;
         glow(null);
         fill(cauldron(point()));
+        show.bleed(point());
         sound(Sound.ENTITY_WARDEN_EMERGE, 1.2f);
         hintAll();
     }
@@ -491,6 +496,7 @@ public final class TitheSession {
         }
         ticks += PERIOD;
         actTicks += PERIOD;
+        show.level((index + (act == Act.WAVE ? 1 : 0.25)) / 4);
         monsters.removeIf(monster -> !monster.isValid());
         missiles.removeIf(missile -> !missile.isValid());
         confine();
@@ -726,6 +732,7 @@ public final class TitheSession {
         close();
         players.forEach(player -> say(player, "What you gave comes back to you, and more.", NamedTextColor.DARK_RED));
         givers.keySet().forEach(id -> manager.fates().bless(id, size.hearts()));
+        show.spill(players);
         for (Point point : Point.values()) {
             Location place = cauldron(point).getLocation().add(0.5, 1, 0.5);
             place.getWorld().spawnParticle(Particle.DUST, place, 60, 0.3, 1, 0.3, new Particle.DustOptions(Color.RED, 2));
@@ -754,6 +761,7 @@ public final class TitheSession {
                     .forEach(player -> player.sendMessage(message));
             manager.fates().bereave(intruder.getUniqueId(), size.minutes() * 60);
         }
+        show.scatter();
         givers.keySet().forEach(id -> manager.fates().bereave(id, size.minutes() * 60 / 2));
         sound(Sound.ENTITY_WITHER_DEATH, 0.8f);
         if (intruder == null) {
@@ -770,6 +778,7 @@ public final class TitheSession {
             return;
         }
         // Nobody in the rite is to blame, so the gifts come back even though they were taken.
+        show.clear();
         gifts.forEach(gift -> centre.getWorld().dropItem(centre.getLocation().add(0.5, 1.2, 0.5), gift));
         close();
         monsters.forEach(Entity::remove);

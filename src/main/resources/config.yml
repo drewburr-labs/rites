@@ -1,7 +1,11 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 8
+config-version: 9
+
+# How much there is to see of a rite: "full", "low" for fewer runes and no lights in the sky, or "off".
+# It changes nothing about how a rite goes.
+effects: full
 
 magnet:
   # Reach in blocks for levels I, II and III.

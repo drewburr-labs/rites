@@ -23,6 +23,11 @@ public final class WalkStep implements Step {
     }
 
     @Override
+    public double progress() {
+        return Math.clamp(counter.laps() / laps, 0, 1);
+    }
+
+    @Override
     public int seconds() {
         return seconds;
     }

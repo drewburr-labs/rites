@@ -21,6 +21,11 @@ public final class OfferStep implements Step {
     }
 
     @Override
+    public double progress() {
+        return index / (double) Point.values().length;
+    }
+
+    @Override
     public int seconds() {
         return seconds;
     }

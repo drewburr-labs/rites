@@ -113,6 +113,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("a chestplate goes from I to II while another is worn", this::twoChestplates);
                 fresh("the altar names what is wrong", this::altarProblems);
                 fresh("breaking the floor breaks the rite", this::brokenFloor);
+                fresh("show: the calling builds up and bursts", this::showCalling);
+                fresh("show: the vigil fades to nothing", this::showVigil);
+                fresh("show: the tithe floods and drains", this::showTithe);
+                fresh("show: the reading", this::showReading);
+                fresh("show: less, or none at all", this::showDetail);
                 fresh("commands list the rites", this::commands);
                 fresh("the book explains the rite", this::book);
                 fresh("a rite needs its book in hand", this::needsBook);
@@ -1753,9 +1758,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 8") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 9") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 4, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
+            check("full".equals(rites.getConfig().getString("effects")) && saved.contains("effects: full"), "should gain the effects");
             check(rites.readings().pages().keySet().equals(java.util.Set.of("calling", "vigil", "tithe")), "should gain the pages");
             for (String item : List.of("golden_carrot", "diamond")) {
                 rites.getConfig().set("config-version", 2);
@@ -1806,6 +1812,183 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             return null;
         });
+    }
+
+    // The show
+
+    private <T extends org.bukkit.entity.Display> long seen(Class<T> kind) throws Exception {
+        return sync(() -> world.getEntitiesByClass(kind).stream().filter(display -> {
+            var size = display.getTransformation().getScale();
+            return size.x() > 0.01 && size.y() > 0.01 && size.z() > 0.01;
+        }).count());
+    }
+
+    private long runes() throws Exception {
+        return seen(org.bukkit.entity.TextDisplay.class);
+    }
+
+    private long blood() throws Exception {
+        return sync(() -> world.getEntitiesByClass(org.bukkit.entity.BlockDisplay.class).stream()
+                .filter(display -> display.getBlock().getMaterial() == Material.RED_CONCRETE && display.getTransformation().getScale().y() > 0.01).count());
+    }
+
+    /** Waits for the show to end, and checks that it took everything with it. */
+    private void curtain() throws Exception {
+        await(600, () -> rites.stage().running() == 0);
+        check(sync(() -> rites.stage().running()) == 0, "the show should end");
+        check(sync(() -> world.getEntitiesByClass(org.bukkit.entity.TextDisplay.class).isEmpty()
+                && world.getEntitiesByClass(org.bukkit.entity.BlockDisplay.class).isEmpty()), "nothing of it should be left");
+    }
+
+    private void showCalling() throws Exception {
+        lay(ann, Material.DIAMOND_CHESTPLATE);
+        begin(ann);
+        pause(30);
+        long early = runes();
+        check(early > 0, "runes should appear at once");
+        gifts(ann);
+        pause(20);
+        long later = runes();
+        check(later > early, "there should be more after the offerings, " + early + " and then " + later);
+        walk(ann, 3, 1);
+        pause(20);
+        long most = runes();
+        check(most > later && most >= 80, "and most after the walk: " + most);
+        check(sync(() -> world.getEntitiesByClass(org.bukkit.entity.TextDisplay.class).stream().anyMatch(rune -> rune.getY() > centre.getY() + 18)), "some should be in the sky");
+        check(seen(org.bukkit.entity.BlockDisplay.class) == 2, "a column of light should stand there");
+        check(sync(() -> world.getEntitiesByClass(ItemDisplay.class).stream().anyMatch(item -> item.getTransformation().getTranslation().y() > 0.8)), "the chestplate should rise");
+        stand(ann, 0, -1.6);
+        bowAll(ann);
+        pause(80);
+        check(level(gear().getFirst()) == 1, "it should have Magnet I");
+        curtain();
+        check(sync(() -> world.getEntitiesByClass(ItemDisplay.class).iterator().next().getTransformation().getTranslation().y()) < 0.01, "the chestplate should come down");
+
+        // A broken one cleans up as well.
+        pause(10);
+        lay(ann, Material.DIAMOND_CHESTPLATE);
+        hand(ann, null);
+        click(ann, centre);
+        pause(10);
+        lay(ann, Material.DIAMOND_CHESTPLATE);
+        begin(ann);
+        gift(ann, 1, 64);
+        curtain();
+    }
+
+    private void showVigil() throws Exception {
+        darkAltar();
+        lay(ann, Material.DIAMOND_HELMET);
+        begin(ann);
+        offerLights(ann);
+        kindle(ann);
+        pause(20);
+        long before = runes();
+        check(before > 60, "the runes should be at their most, got " + before);
+        hand(ann, null);
+        for (int i = 0; i < 4; i++) {
+            pause(810);
+            click(ann, pedestal(i));
+            pause(20);
+            long now = runes();
+            check(now < before, "each flame should take some, had " + before + ", then " + now);
+            before = now;
+        }
+        check(before == 0, "nothing should be left in the dark, got " + before);
+        awaitDark();
+        check(sync(() -> Condition.isDark(centre, 12)), "the show should not shed light");
+        stand(ann, 0, -1.6);
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(400);
+        check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
+        check(sync(() -> world.getEntitiesByClass(org.bukkit.entity.TextDisplay.class).stream()
+                .filter(text -> PlainTextComponentSerializer.plainText().serialize(text.text()).equals("\u25C9")).count()) == 36, "eyes should open");
+        curtain();
+    }
+
+    private void showTithe() throws Exception {
+        openTithe();
+        for (int i = 0; i < 4; i++) {
+            bleed(ann, i, SMALL);
+            pause(10);
+            // One in the cauldron and one across the floor for each
+            check(blood() == 2 * (i + 1), "blood should run after cut " + (i + 1) + ", got " + blood());
+            calm();
+            slay(ann);
+        }
+        check(hearts(ann) == 1, "Ann should gain a heart");
+        pause(50);
+        long flood = blood();
+        // Every tile but the four cauldrons, next to what pours over them and what ran before.
+        check(flood > 108, "the whole floor should be under blood, got " + flood);
+        pause(50);
+        check(blood() < flood, "it should drain");
+        curtain();
+        check(sync(() -> DiamondAltar.floor(SMALL).stream().filter(tile -> centre.getRelative(tile.x(), 0, tile.z()).getType() != Material.AIR).count()) == 4,
+                "only the cauldrons should stand there");
+    }
+
+    private void showReading() throws Exception {
+        desk();
+        layPage("vigil");
+        startReading();
+        for (int round = 0; round < 3; round++) {
+            for (Point point : awaitTurn()) {
+                touch(point);
+            }
+        }
+        pause(20);
+        check(runes() > 60, "the runes should be at their most, got " + runes());
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(80);
+        check(ended(), "the reading should be done");
+        curtain();
+    }
+
+    private void showDetail() throws Exception {
+        for (String detail : List.of("low", "off")) {
+            sync(() -> {
+                rites.getConfig().set("effects", detail);
+                rites.saveConfig();
+                rites.reload();
+                return null;
+            });
+            openTithe();
+            bleed(ann, 0, SMALL);
+            pause(20);
+            check(detail.equals("off") ? runes() == 0 : runes() > 0 && runes() <= 16, detail + " should show less, got " + runes());
+            check(seen(org.bukkit.entity.BlockDisplay.class) == (detail.equals("off") ? 1 : 2), "and no light in the sky");
+            calm();
+            slay(ann);
+            for (int i = 1; i < 4; i++) {
+                bleed(ann, i, SMALL);
+                calm();
+                slay(ann);
+            }
+            check(hearts(ann) == 1, "the rite should go as ever");
+            curtain();
+            reset();
+        }
+        sync(() -> {
+            rites.saveResource("config.yml", true);
+            rites.reload();
+            return null;
+        });
+        // Nothing stays when the plugin has to stop halfway.
+        openTithe();
+        bleed(ann, 0, SMALL);
+        pause(20);
+        sync(() -> {
+            rites.reload();
+            return null;
+        });
+        check(sync(() -> world.getEntitiesByClass(org.bukkit.entity.Display.class).isEmpty()), "a reload should clear the stage");
     }
 
     // The tithe
@@ -1982,7 +2165,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(hearts(ann) == 1, "she should gain a heart");
         about(health(ann), 22, "she should be healed");
         about(most(ann), 22, "her hearts should be back, and one more");
-        check(bereft(ann) == 0 && sync(() -> world.getEntitiesByClass(org.bukkit.entity.Display.class).isEmpty()), "nothing should be left behind");
+        check(bereft(ann) == 0, "nobody should be punished");
+        curtain();
     }
 
     private void titheCuts() throws Exception {

@@ -4,6 +4,7 @@ import com.drewburr.rites.rite.Candles;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Toll;
 import com.drewburr.rites.rite.step.BowStep;
+import com.drewburr.rites.show.Show;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -40,6 +41,7 @@ public final class Reading {
     private final ItemDisplay page;
     private final ItemStack quill;
     private final ItemStack book;
+    private final Show show;
     private final BossBar bar = BossBar.bossBar(Component.text("The Reading", NamedTextColor.GOLD), 1, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
 
     private Act act = Act.WATCH;
@@ -53,7 +55,8 @@ public final class Reading {
     private List<Point> order = List.of();
     private boolean over;
 
-    Reading(ReadingManager manager, Block lectern, Player reader, ItemDisplay page, ItemStack quill, ItemStack book) {
+    Reading(ReadingManager manager, Block lectern, Player reader, ItemDisplay page, ItemStack quill, ItemStack book, Show show) {
+        this.show = show;
         this.manager = manager;
         this.lectern = lectern;
         this.reader = reader;
@@ -64,6 +67,7 @@ public final class Reading {
 
     void open() {
         Toll.ring(lectern);
+        show.lift(page);
         reader.showBossBar(bar);
         sound(Sound.ITEM_BOOK_PAGE_TURN, 0.7f);
         watch();
@@ -111,6 +115,7 @@ public final class Reading {
             return;
         }
         ticks += PERIOD;
+        show.level((round + (act == Act.REPEAT ? touched / (double) order.size() : 0)) / ROUNDS.length);
         if (!reader.isOnline() || reader.isDead() || !reader.getWorld().equals(lectern.getWorld())
                 || reader.getLocation().distance(lectern.getLocation().toCenterLocation()) > REACH) {
             fail("You left the page.");
@@ -156,6 +161,7 @@ public final class Reading {
             manager.whisper(reader, "Now touch them in the same order.");
         } else if (within < PERIOD) {
             light(order.get(step));
+            show.send(lectern.getLocation().add(0.5, 1.6, 0.5), ReadingAltar.candle(lectern, order.get(step)).getLocation().add(0.5, 0.9, 0.5));
         } else if (within >= BURN_TICKS) {
             snuff();
         }
@@ -222,6 +228,7 @@ public final class Reading {
 
     private void finish() {
         close();
+        show.gather(lectern.getLocation().add(0.5, 1.4, 0.5));
         manager.relics().remove(page);
         reader.getInventory().addItem(book).values().forEach(rest -> reader.getWorld().dropItem(reader.getLocation(), rest));
         Location above = lectern.getLocation().add(0.5, 1.5, 0.5);
@@ -232,6 +239,7 @@ public final class Reading {
 
     private void fail(String reason) {
         close();
+        show.scatter();
         snuff();
         sound(Sound.BLOCK_FIRE_EXTINGUISH, 0.7f);
         say(reason + " The Book and Quill is ruined, but the page is not.", NamedTextColor.RED);
@@ -243,6 +251,7 @@ public final class Reading {
             return;
         }
         close();
+        show.clear();
         lectern.getWorld().dropItem(lectern.getLocation().add(0.5, 1.2, 0.5), quill);
     }
 

@@ -1,6 +1,10 @@
 package com.drewburr.rites.rite;
 
 import com.drewburr.rites.rite.step.Step;
+import com.drewburr.rites.rite.step.WalkStep;
+import com.drewburr.rites.rite.step.WatchStep;
+import com.drewburr.rites.show.Show;
+import com.drewburr.rites.show.Style;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -27,6 +31,7 @@ import org.bukkit.inventory.ItemStack;
 public final class RiteSession {
     public static final int PERIOD = 2;
     private static final int ANSWER_DELAY = 60;
+    private static final int STILL_FROM = 30;
     private static final int LEAVE_MARGIN = 7;
     private static final int QUIET = 40;
 
@@ -41,6 +46,9 @@ public final class RiteSession {
     private final List<Player> audience = new ArrayList<>();
     private final Map<Player, Integer> quietUntil = new HashMap<>();
 
+    private Show show;
+    /** The act at which the show is at its height. */
+    private int peak;
     private int stepIndex = -1;
     private Step step;
     private int ticks;
@@ -71,6 +79,14 @@ public final class RiteSession {
             }
         }
         Toll.ring(centre);
+        show = manager.stage().begin(rite.answer() == Answer.CANDLES ? Style.DARK : Style.STORM, rite.id(), rite.name(), centre, rite.altar().radius());
+        gear.forEach(show::lift);
+        peak = rite.steps().size() - 1;
+        for (int i = peak; i >= 0; i--) {
+            if (rite.steps().get(i).get() instanceof WatchStep) {
+                peak = i;
+            }
+        }
         audience.forEach(player -> player.showBossBar(bar));
         nextStep();
     }
@@ -188,6 +204,10 @@ public final class RiteSession {
             return;
         }
         bearers.values().forEach(Bearer::move);
+        show.level(level());
+        if (step instanceof WalkStep && ticks % 4 == 0) {
+            show.stir(caller);
+        }
         stepTicks += PERIOD;
         int limit = step.seconds() * 20;
         if (stepTicks > limit) {
@@ -205,6 +225,21 @@ public final class RiteSession {
                 centre.getWorld().spawnParticle(Particle.ELECTRIC_SPARK, offered.get(point).getLocation(), 4, 0.2, 0.2, 0.2, 0.02);
             }
         }
+    }
+
+    /** The show grows until its peak. From there each flame that goes out takes some of it, down to nothing in the dark. */
+    private double level() {
+        if (step instanceof WatchStep) {
+            double burning = 0;
+            for (Point point : Point.values()) {
+                burning += Candles.isLit(pedestal(point)) ? 0.25 : 0;
+            }
+            return burning;
+        }
+        if (stepIndex > peak) {
+            return 0;
+        }
+        return peak == 0 ? 1 : Math.clamp((stepIndex + step.progress()) / peak, 0, 1);
     }
 
     void onPedestal(Player player, Point point) {
@@ -247,6 +282,7 @@ public final class RiteSession {
     void cancel() {
         if (!over) {
             offered.values().forEach(manager.relics()::drop);
+            show.clear();
             close();
         }
     }
@@ -307,7 +343,12 @@ public final class RiteSession {
     }
 
     private void tickAnswer() {
-        rite.answer().build(centre, ticks);
+        if (rite.answer() == Answer.LIGHTNING && ticks >= STILL_FROM) {
+            // The breath before the strike
+            show.hold();
+        } else {
+            rite.answer().build(centre, ticks);
+        }
         if (ticks < ANSWER_DELAY) {
             return;
         }
@@ -321,6 +362,11 @@ public final class RiteSession {
         }
         offered.values().forEach(manager.relics()::remove);
         rite.answer().succeed(rite, centre);
+        if (rite.answer() == Answer.CANDLES) {
+            show.eyes();
+        } else {
+            show.storm();
+        }
         audience.forEach(player -> player.sendMessage(
                 Component.text(rite.answer().words(), NamedTextColor.AQUA, TextDecoration.ITALIC)));
         close();
@@ -328,6 +374,7 @@ public final class RiteSession {
 
     private void fail(String reason) {
         List.copyOf(offered.keySet()).forEach(this::spend);
+        show.scatter();
         audience.forEach(player -> player.sendMessage(Component.text(reason + " The rite is broken.", NamedTextColor.RED)));
         close();
 

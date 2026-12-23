@@ -9,10 +9,12 @@ import com.drewburr.rites.rite.Relics;
 import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteLoader;
 import com.drewburr.rites.rite.RiteManager;
+import com.drewburr.rites.show.Stage;
 import com.drewburr.rites.tithe.Fates;
 import com.drewburr.rites.tithe.Tithe;
 import com.drewburr.rites.tithe.TitheLoader;
 import com.drewburr.rites.tithe.TitheManager;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -22,16 +24,18 @@ public final class RitesPlugin extends JavaPlugin {
     private TitheManager tithes;
     private Fates fates;
     private ReadingManager readings;
+    private Stage stage;
     private MagnetTask magnet;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Relics relics = new Relics(this);
-        rites = new RiteManager(this, relics);
+        stage = new Stage(this);
+        rites = new RiteManager(this, relics, stage);
         fates = new Fates(this);
-        tithes = new TitheManager(this, fates, relics);
-        readings = new ReadingManager(this, relics, this::guides);
+        tithes = new TitheManager(this, fates, relics, stage);
+        readings = new ReadingManager(this, relics, stage, this::guides);
         magnet = new MagnetTask(this);
         load();
         relics.start(rites);
@@ -56,6 +60,9 @@ public final class RitesPlugin extends JavaPlugin {
         if (readings != null) {
             readings.cancelAll();
         }
+        if (stage != null) {
+            stage.clear();
+        }
         if (fates != null) {
             fates.close();
         }
@@ -65,6 +72,7 @@ public final class RitesPlugin extends JavaPlugin {
         rites.cancelAll();
         tithes.cancelAll();
         readings.cancelAll();
+        stage.clear();
         reloadConfig();
         load();
     }
@@ -75,6 +83,10 @@ public final class RitesPlugin extends JavaPlugin {
 
     public Fates fates() {
         return fates;
+    }
+
+    public Stage stage() {
+        return stage;
     }
 
     public ReadingManager readings() {
@@ -98,6 +110,9 @@ public final class RitesPlugin extends JavaPlugin {
         rites.setRites(RiteLoader.load(getConfig().getConfigurationSection("rites"), getSLF4JLogger()));
         tithes.setTithe(TitheLoader.load(getConfig().getConfigurationSection("tithe"), getSLF4JLogger()));
         readings.setPages(PageLoader.load(getConfig().getConfigurationSection("pages"), getSLF4JLogger()));
+        Map<String, String> words = new HashMap<>();
+        readings.pages().forEach((rite, page) -> words.put(rite, page.words()));
+        stage.configure(Stage.Detail.parse(getConfig().getString("effects", "full")), words);
         fates.configure(tithes.tithe());
         magnet.configure(getConfig());
     }

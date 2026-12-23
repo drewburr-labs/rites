@@ -41,6 +41,11 @@ public interface Step {
         return false;
     }
 
+    /** How much of this act is done, from 0 to 1. Only for show. */
+    default double progress() {
+        return 0;
+    }
+
     default void begin(RiteSession session) {}
 
     default Result tick(RiteSession session) {

@@ -4,6 +4,8 @@ import com.drewburr.rites.rite.Checklist;
 import com.drewburr.rites.rite.Guide;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Relics;
+import com.drewburr.rites.show.Stage;
+import com.drewburr.rites.show.Style;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,13 +46,15 @@ public final class ReadingManager implements Listener {
 
     private final JavaPlugin plugin;
     private final Relics relics;
+    private final Stage stage;
     private final Supplier<Map<String, Guide>> guides;
     private final NamespacedKey pageKey;
     private final Map<Block, Reading> readings = new HashMap<>();
     private final Map<UUID, Click> clicks = new HashMap<>();
     private Map<String, TornPage> pages = Map.of();
 
-    public ReadingManager(JavaPlugin plugin, Relics relics, Supplier<Map<String, Guide>> guides) {
+    public ReadingManager(JavaPlugin plugin, Relics relics, Stage stage, Supplier<Map<String, Guide>> guides) {
+        this.stage = stage;
         this.plugin = plugin;
         this.relics = relics;
         this.guides = guides;
@@ -84,6 +88,10 @@ public final class ReadingManager implements Listener {
 
     Relics relics() {
         return relics;
+    }
+
+    Stage stage() {
+        return stage;
     }
 
     void whisper(Player player, String message) {
@@ -220,7 +228,8 @@ public final class ReadingManager implements Listener {
         } else {
             ItemStack quill = held.asQuantity(1);
             player.getInventory().setItemInMainHand(held.getAmount() == 1 ? null : held.asQuantity(held.getAmount() - 1));
-            Reading opened = new Reading(this, lectern, player, page, quill, guide.book());
+            Reading opened = new Reading(this, lectern, player, page, quill, guide.book(),
+                    stage.begin(Style.WORDS, riteOf(page.getItemStack()), guide.name(), lectern, ReadingAltar.RADIUS));
             readings.put(lectern, opened);
             opened.open();
         }

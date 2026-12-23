@@ -2,6 +2,7 @@ package com.drewburr.rites.rite;
 
 import com.destroystokyo.paper.entity.villager.Reputation;
 import com.destroystokyo.paper.entity.villager.ReputationType;
+import com.drewburr.rites.show.Stage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -50,6 +51,7 @@ public final class RiteManager implements Listener {
 
     private final JavaPlugin plugin;
     private final Relics relics;
+    private final Stage stage;
     private final Map<Block, RiteSession> sessions = new HashMap<>();
     private final Set<UUID> strikes = new HashSet<>();
     private final Map<UUID, Integer> layClicks = new HashMap<>();
@@ -57,9 +59,10 @@ public final class RiteManager implements Listener {
     private final Map<UUID, Integer> bookClicks = new HashMap<>();
     private Map<String, Rite> rites = Map.of();
 
-    public RiteManager(JavaPlugin plugin, Relics relics) {
+    public RiteManager(JavaPlugin plugin, Relics relics, Stage stage) {
         this.plugin = plugin;
         this.relics = relics;
+        this.stage = stage;
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::tick, 1, RiteSession.PERIOD);
     }
 
@@ -79,6 +82,10 @@ public final class RiteManager implements Listener {
 
     Relics relics() {
         return relics;
+    }
+
+    Stage stage() {
+        return stage;
     }
 
     boolean isCentre(Material material) {

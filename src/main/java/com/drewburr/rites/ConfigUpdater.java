@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 8;
+    private static final int LATEST = 9;
 
     private ConfigUpdater() {}
 
@@ -31,6 +31,10 @@ final class ConfigUpdater {
         }
         if (version < 7 && !config.contains("pages", true)) {
             copy(defaults, config, "pages");
+        }
+        if (!config.contains("effects", true)) {
+            config.set("effects", defaults.getString("effects"));
+            config.setComments("effects", defaults.getComments("effects"));
         }
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));

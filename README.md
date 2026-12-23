@@ -44,6 +44,10 @@ Right-click the centre of the altar with the book of that rite. It isn't used up
 
 If something is missing, the book lists all of it: blocks, offerings, and what the sky should look like. Nothing is taken until everything is right.
 
+### What it looks like
+
+Runes circle the altar and the sky above it, and a column of light rises as the rite goes on, so that everyone around can tell something is happening. Each rite ends in its own way. The runes are letters, for those who can read them. `effects` in the config turns all of this down or off.
+
 ## The Calling
 
 Grants **Magnet**, which draws dropped items to you. It fits chestplates and has three levels, reaching 4, 7 and 10 blocks. Each performance raises it by one level. Sneaking switches it off.
