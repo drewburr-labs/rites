@@ -47,7 +47,7 @@ Grants **Night Sight**, permanent night vision while worn. It fits helmets and h
 2. Give the offerings in order: 16 golden carrots to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
 3. Light the candles in the same order, with flint and steel or a fire charge.
 4. Keep watch. Each candle in turn burns for 40 seconds, then chimes and turns blue. Only then, put it out with a click.
-5. In the dark, sneak beside the altar for 15 seconds. Light nearby or anyone standing up starts this again.
+5. In the dark, sneak beside the altar and look down at the glass for 15 seconds. Light nearby or anyone standing up starts this again. Once your head has been lowered for a second, looking up, straight ahead or away from the glass breaks the rite.
 6. Ring the bell.
 
 The candles light themselves and the helmet is bound.

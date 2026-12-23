@@ -133,6 +133,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("vigil: a flame left too long breaks it", this::vigilLate);
                 fresh("vigil: dawn breaks it", this::vigilDawn);
                 fresh("vigil: light and standing up hold back the dark", this::vigilBow);
+                fresh("vigil: looking up breaks the bow", () -> looking(0, -30));
+                fresh("vigil: looking straight breaks the bow", () -> looking(0, 0));
+                fresh("vigil: looking down but away breaks the bow", () -> looking(90, 30));
+                fresh("vigil: the bow waits for a lowered head", this::vigilUnlowered);
+                fresh("vigil: a helper looking up breaks it", this::vigilHelperLooksUp);
                 fresh("vigil: two helpers", this::vigilGroup);
                 fresh("vigil: only helmets", this::vigilHelmetsOnly);
                 fresh("night sight follows the helmet", this::nightSight);
@@ -351,7 +356,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         checkBook(book, List.of("Magnet", "Lodestone", "Chiseled Copper", "Iron Block", "thunderstorm", "North: 16 Iron Block",
                 "West: 16 Redstone Block", "3 laps", "ring the Bell"));
         checkBook(vigil, List.of("Night Sight", "Tinted Glass", "Polished Blackstone", "new moon", "no light", "Flint and Steel",
-                "40 seconds", "sneaks", "ring the Bell"));
+                "40 seconds", "sneaks", "looks down", "ring the Bell"));
     }
 
     private void checkBook(ItemStack book, List<String> mentions) {
@@ -796,7 +801,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(flames() == 0 && displays() == 1, "flames and offerings should be spent: " + flames() + ", " + displays());
         stand(ann, 0, -1.6);
         sync(() -> {
-            ann.bukkit.setSneaking(true);
+            bow(ann);
             return null;
         });
         pause(370);
@@ -918,7 +923,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         watch(ann);
         stand(ann, 0, -1.6);
         sync(() -> {
-            ann.bukkit.setSneaking(true);
+            bow(ann);
             centre.getRelative(7, 0, 0).setType(Material.TORCH);
             return null;
         });
@@ -934,7 +939,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         });
         pause(4);
         sync(() -> {
-            ann.bukkit.setSneaking(true);
+            bow(ann);
             return null;
         });
         pause(200);
@@ -973,7 +978,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         stand(ben, 1.6, 0);
         stand(cat, -1.6, 0);
         sync(() -> {
-            players.forEach(player -> player.bukkit.setSneaking(true));
+            players.forEach(this::bow);
             return null;
         });
         pause(370);
@@ -982,10 +987,138 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
     }
 
+    /** Sneaks and looks down at the glass. */
+    private void bow(FakePlayer player) {
+        player.bukkit.setSneaking(true);
+        Location eye = player.bukkit.getEyeLocation();
+        Location look = eye.setDirection(centre.getLocation().toCenterLocation().subtract(eye).toVector());
+        player.bukkit.setRotation(look.getYaw(), look.getPitch());
+    }
+
+    /** Turns Ann's head by this much from the glass. */
+    private void turn(float yaw, float pitch) throws Exception {
+        sync(() -> {
+            ann.bukkit.setRotation(ann.bukkit.getYaw() + yaw, pitch);
+            return null;
+        });
+    }
+
+    private void toTheBow() throws Exception {
+        darkAltar();
+        lay(ann, Material.DIAMOND_HELMET);
+        bell(ann);
+        offerLights(ann);
+        kindle(ann);
+        watch(ann);
+        stand(ann, 0, -1.6);
+    }
+
+    private void looking(float yaw, float pitch) throws Exception {
+        toTheBow();
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(60);
+        turn(yaw, pitch);
+        vigilBroken();
+        check(ann.lately().contains("Ann looked away. The rite is broken."), "she should be told why: " + ann.lately());
+    }
+
+    private void vigilUnlowered() throws Exception {
+        toTheBow();
+        sync(() -> {
+            ann.bukkit.setSneaking(true);
+            return null;
+        });
+        turn(0, 0);
+        pause(330);
+        check(ann.lately().contains("Lower your eyes to the Tinted Glass."), "she should be told to look down: " + ann.lately());
+        // A glance at the glass on the way in is no mistake.
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(6);
+        turn(0, 0);
+        pause(10);
+        // Rising is no mistake either, even after a long look.
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        pause(60);
+        sync(() -> {
+            ann.bukkit.setSneaking(false);
+            return null;
+        });
+        pause(4);
+        turn(90, 0);
+        pause(10);
+        sync(() -> {
+            check(ann.lately().stream().noneMatch(said -> said.contains("broken")), "nothing should have broken it: " + ann.lately());
+            bow(ann);
+            return null;
+        });
+        pause(370);
+        sync(() -> {
+            ann.bukkit.setSneaking(false);
+            return null;
+        });
+        turn(90, -40);
+        bell(ann);
+        pause(80);
+        check(sight(gear().getFirst()) == 1, "it should succeed, and heads are free after the bow");
+    }
+
+    private void vigilHelperLooksUp() throws Exception {
+        darkAltar();
+        FakePlayer ben = join("Ben");
+        lay(ann, Material.DIAMOND_HELMET);
+        stand(ben, 0, -3.2);
+        bell(ann);
+        for (int i = 0; i < 4; i++) {
+            hand(i == 0 ? ben : ann, new ItemStack(LIGHTS[i], 64));
+            click(i == 0 ? ben : ann, pedestal(i));
+            pause(2);
+        }
+        for (int i = 0; i < 4; i++) {
+            light(i == 0 ? ben : ann, i);
+        }
+        for (int i = 0; i < 4; i++) {
+            hand(i == 0 ? ben : ann, null);
+            pause(810);
+            click(i == 0 ? ben : ann, pedestal(i));
+            pause(2);
+        }
+        awaitDark();
+        stand(ann, 0, -1.6);
+        stand(ben, 1.6, 0);
+        sync(() -> {
+            players.forEach(this::bow);
+            return null;
+        });
+        pause(60);
+        sync(() -> {
+            ben.bukkit.setRotation(ben.bukkit.getYaw(), -20);
+            return null;
+        });
+        vigilBroken();
+        check(ann.lately().contains("Ben looked away. The rite is broken."), "it should name Ben: " + ann.lately());
+    }
+
     private void vigilHelmetsOnly() throws Exception {
         darkAltar();
-        lay(ann, Material.DIAMOND_BOOTS);
-        check(displays() == 0, "boots should not be laid");
+        for (Material item : List.of(Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, Material.ELYTRA,
+                Material.DIAMOND_SWORD, Material.BOOK)) {
+            check(!NightSight.get().canEnchantItem(new ItemStack(item)), item + " should not take Night Sight");
+            hand(ann, new ItemStack(item));
+            click(ann, centre);
+            check(displays() == 0, item + " should not be laid");
+        }
+        for (Material item : List.of(Material.LEATHER_HELMET, Material.TURTLE_HELMET, Material.NETHERITE_HELMET)) {
+            check(NightSight.get().canEnchantItem(new ItemStack(item)), item + " should take Night Sight");
+        }
     }
 
     private void nightSight() throws Exception {

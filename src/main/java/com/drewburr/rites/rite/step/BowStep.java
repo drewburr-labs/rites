@@ -5,13 +5,31 @@ import com.drewburr.rites.rite.Condition;
 import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteBook;
 import com.drewburr.rites.rite.RiteSession;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.util.BoundingBox;
 
-/** Everyone bows at the altar in complete darkness and holds still. Any light, or anyone rising, starts it again. */
+/**
+ * Everyone sneaks at the altar in complete darkness with their head lowered to its centre. Any light, or anyone
+ * rising, starts it again. Once a head is lowered, looking up or away breaks the rite.
+ */
 public final class BowStep implements Step {
+    /** How long a head must be down before it counts, so that a glance on the way in is no mistake. */
+    private static final int SETTLE = 20;
+    /** Degrees below the horizon. It takes more to lower a head than to keep it lowered, so a twitch breaks nothing. */
+    private static final float LOWERED = 15;
+    private static final float STILL_LOWERED = 10;
+    private static final double LEEWAY = 0.3;
+
     private final int seconds;
     private final int hold;
     private final int darkness;
+    /** For how many ticks each player has had their head lowered. */
+    private final Map<Player, Integer> lowered = new HashMap<>();
     private int held;
     private boolean dark;
     private int sinceLook = 20;
@@ -35,12 +53,16 @@ public final class BowStep implements Step {
         if (!player.isSneaking()) {
             return "Bow your head.";
         }
+        if (!lowered.containsKey(player)) {
+            return "Lower your eyes to the " + RiteBook.name(session.centre().getType()) + ".";
+        }
         return dark ? "Do not look away." : "Another light intrudes.";
     }
 
     @Override
     public String describe(Rite rite) {
-        return "Everyone sneaks at the altar for " + hold + "s with no light within " + darkness + " blocks (" + seconds + "s)";
+        return "Everyone sneaks at the altar, looking down at its centre, for " + hold + "s with no light within "
+                + darkness + " blocks (" + seconds + "s)";
     }
 
     @Override
@@ -50,8 +72,8 @@ public final class BowStep implements Step {
 
     @Override
     public String instructions(Rite rite) {
-        return "Everyone sneaks beside the " + RiteBook.name(rite.altar().centre()) + " for " + hold
-                + " seconds.\n\nIf anyone rises, or a light shows, start again.";
+        return "Everyone sneaks by the " + RiteBook.name(rite.altar().centre()) + " and looks down at it for " + hold
+                + " seconds.\n\nLooking up or away breaks the rite. Rising, or a light, starts it again.";
     }
 
     @Override
@@ -74,11 +96,48 @@ public final class BowStep implements Step {
             sinceLook = 0;
             dark = Condition.isDark(session.centre(), darkness);
         }
+        String broken = watchHeads(session);
+        if (broken != null) {
+            return Result.broken(broken);
+        }
         held = dark && isEveryoneBowed(session) ? held + RiteSession.PERIOD : 0;
         return held >= hold * 20 ? Result.DONE : Result.CONTINUE;
     }
 
-    private static boolean isEveryoneBowed(RiteSession session) {
+    /** Follows where everyone is looking. Returns what broke the rite, or null. */
+    private String watchHeads(RiteSession session) {
+        List<Player> players = new ArrayList<>(List.of(session.caller()));
+        for (Bearer bearer : session.bearers()) {
+            if (bearer.player() != null) {
+                players.add(bearer.player());
+            }
+        }
+        for (Player player : players) {
+            int ticks = lowered.getOrDefault(player, 0);
+            if (!player.isSneaking() || !GatherStep.isClose(session, player)) {
+                // Rising is the way to rest, and only starts the bow again.
+                lowered.remove(player);
+            } else if (isLookingDown(session, player, ticks > 0)) {
+                lowered.put(player, ticks + RiteSession.PERIOD);
+            } else if (ticks > SETTLE) {
+                return player.getName() + " looked away.";
+            } else {
+                lowered.remove(player);
+            }
+        }
+        return null;
+    }
+
+    private static boolean isLookingDown(RiteSession session, Player player, boolean already) {
+        Location eye = player.getEyeLocation();
+        if (eye.getPitch() < (already ? STILL_LOWERED : LOWERED)) {
+            return false;
+        }
+        BoundingBox centre = BoundingBox.of(session.centre()).expand(already ? LEEWAY : 0);
+        return centre.contains(eye.toVector()) || centre.rayTrace(eye.toVector(), eye.getDirection(), 6) != null;
+    }
+
+    private boolean isEveryoneBowed(RiteSession session) {
         if (!isBowed(session, session.caller())) {
             return false;
         }
@@ -93,7 +152,7 @@ public final class BowStep implements Step {
         return true;
     }
 
-    private static boolean isBowed(RiteSession session, Player player) {
-        return player.isSneaking() && GatherStep.isClose(session, player);
+    private boolean isBowed(RiteSession session, Player player) {
+        return player.isSneaking() && GatherStep.isClose(session, player) && lowered.containsKey(player);
     }
 }
