@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 10;
+    private static final int LATEST = 11;
 
     private ConfigUpdater() {}
 
@@ -34,6 +34,15 @@ final class ConfigUpdater {
         }
         if (version < 10) {
             moveTotem(config, defaults);
+        }
+        if (version < 11) {
+            if (!config.contains("return", true)) {
+                copy(defaults, config, "return");
+            }
+            // Without the section the owner wants no pages at all.
+            if (config.contains("pages", true) && !config.contains("pages.return", true)) {
+                copy(defaults, config, "pages.return");
+            }
         }
         if (!config.contains("effects", true)) {
             config.set("effects", defaults.getString("effects"));

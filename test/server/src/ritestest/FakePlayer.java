@@ -152,6 +152,11 @@ final class FakePlayer {
         }
     }
 
+    /** Walks there, as far as the server can tell. */
+    void walkTo(Location place) {
+        handle.setPos(place.getX(), place.getY(), place.getZ());
+    }
+
     void leave() {
         MinecraftServer.getServer().getPlayerList().remove(handle);
     }

@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 10
+config-version: 11
 
 # How much there is to see of a rite: "full", "low" for fewer runes and no lights in the sky, or "off".
 # It changes nothing about how a rite goes.
@@ -208,6 +208,38 @@ tithe:
   # The share of your hearts that a broken rite costs, for the "minutes" above.
   heart-loss: 0.5
 
+# Die, and find the way back. Binds one piece of gear to whoever performs it, so that it stays with them when they die.
+# Remove this section to switch it off.
+return:
+  name: The Return
+
+  altar:
+    # Feeds on death, and can grow the floor out of what dies beside it.
+    centre: sculk_catalyst
+    pedestals: [soul_lantern]
+    base: sculk
+    radius: 4
+
+  # Needed to begin. See "conditions" under "calling" for what there is to choose from.
+  conditions: [night, "moon:full_moon", open-sky]
+
+  # Laid on the points of the altar, and taken when the rite begins.
+  offerings:
+    north: { item: name_tag, amount: 1 }
+    east: { item: lead, amount: 8 }
+    south: { item: ender_pearl, amount: 16 }
+    west: { item: netherite_ingot, amount: 1 }
+
+  # "hold" is how long the caller must bow until their heart stops, and "seconds" the time allowed for it.
+  bow: { hold: 5, seconds: 30 }
+
+  # How far away the soul is cast, in blocks, and how many seconds it has to get back to its body.
+  distance: 50
+  seconds: 60
+
+  # What hunts the soul. "speed" is in blocks each second, and sprinting is 5.6. "touches" is how many mean death.
+  spirits: { count: 5, speed: 4.5, touches: 3 }
+
 # Torn pages, one for each rite, hidden in chests nobody has opened yet. A page only hints at what its rite gives, and
 # explains how to turn it into the book that says it all. Remove a page, or this whole section, to stop hiding it.
 # words: the hint. A page of a book holds about 12 lines of 19 characters under its title.
@@ -235,3 +267,10 @@ pages:
       - minecraft:chests/bastion_other
       - minecraft:chests/bastion_bridge
       - minecraft:chests/bastion_hoglin_stable
+  return:
+    words: "...I saw myself kneeling there and could not feel the ground. Only a thread, thin as a hair, pulled me home. What I would not let go of has never let go of me since..."
+    chance: 0.15
+    found-in:
+      - minecraft:chests/desert_pyramid
+      - minecraft:chests/stronghold_corridor
+      - minecraft:chests/stronghold_crossing

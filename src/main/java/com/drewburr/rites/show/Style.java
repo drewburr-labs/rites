@@ -9,6 +9,7 @@ public enum Style {
     STORM(0x7FDBFF, 0xEAFBFF, Material.LIGHT_BLUE_STAINED_GLASS),
     /** Has no light of its own to send up. */
     DARK(0x9A6BFF, 0xD9C8FF, null),
+    SOUL(0x1FC8C0, 0xC8FFF6, Material.CYAN_STAINED_GLASS),
     BLOOD(0xD0101C, 0xFF5A4A, Material.RED_STAINED_GLASS);
 
     final int color;

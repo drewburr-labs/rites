@@ -99,7 +99,7 @@ public final class RiteBook {
         return pages;
     }
 
-    private static String rows(int radius) {
+    public static String rows(int radius) {
         List<AltarShape.Tile> floor = AltarShape.floor(radius);
         return IntStream.rangeClosed(-radius, radius)
                 // The heart has no tile of its own, but its row is as long as if it had.

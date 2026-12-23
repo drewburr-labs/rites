@@ -1,9 +1,9 @@
 package com.drewburr.rites.show;
 
-import com.drewburr.rites.rite.AltarShape;
 import com.drewburr.rites.rite.Point;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -319,6 +319,26 @@ public final class Show {
         endIn(40);
     }
 
+    /** Every rune rushes into one place, and out of it something rises. */
+    public void rise(Location target) {
+        rings.forEach(ring -> ring.leave(target, 0, 20));
+        if (detail != Stage.Detail.OFF) {
+            shine(0.1f, 16);
+            later(20, () -> {
+                shine(4, 6);
+                world.spawnParticle(Particle.SCULK_SOUL, target, 150, 0.4, 0.8, 0.4, 0.2);
+                world.spawnParticle(Particle.SOUL_FIRE_FLAME, target, 80, 0.2, 0.4, 0.2, 0.25);
+                world.playSound(target, Sound.ITEM_TOTEM_USE, 2, 0.6f);
+            });
+            for (int i = 1; i <= radius * 3; i++) {
+                double at = i;
+                later(20 + i * 2, () -> circle(at, 0.2, Particle.SCULK_SOUL, null, 6));
+            }
+            later(34, () -> shine(0, 28));
+        }
+        endIn(66);
+    }
+
     /** The cauldrons overflow and flood the floor. Then it drains, from the cauldrons outward, as if someone had taken the source away. */
     public void spill(List<Player> blessed) {
         rings.forEach(ring -> ring.leave(null, 0.8, 59));
@@ -333,14 +353,11 @@ public final class Show {
         cauldrons.forEach(this::pour);
         int furthest = 0;
         if (detail == Stage.Detail.FULL) {
-            for (AltarShape.Tile tile : AltarShape.diamond(radius)) {
-                Block floor = centre.getRelative(tile.x(), 0, tile.z());
-                int far = cauldrons.stream().mapToInt(cauldron -> Math.abs(cauldron.getX() - floor.getX()) + Math.abs(cauldron.getZ() - floor.getZ()))
-                        .min().orElse(0);
-                if (far > 0) {
-                    furthest = Math.max(furthest, far);
-                    flood(floor, far);
-                }
+            Map<Block, Integer> flood = Flood.from(centre, radius, cauldrons);
+            for (Map.Entry<Block, Integer> wet : flood.entrySet()) {
+                furthest = Math.max(furthest, wet.getValue());
+                // Where the space below is wet too, it is falling.
+                flood(wet.getKey(), wet.getValue(), flood.containsKey(wet.getKey().getRelative(0, -1, 0)));
             }
         }
         shine(2.5f, 10);
@@ -357,12 +374,12 @@ public final class Show {
     }
 
     /** One tile of the flood, lower the further it has run. */
-    private void flood(Block floor, int far) {
-        double depth = Math.max(0.06, 0.55 - 0.45 * far / radius);
+    private void flood(Block floor, int far, boolean isFalling) {
+        double depth = isFalling ? 1 : Math.max(0.06, 0.55 - 0.45 * far / radius);
         int comes = 10 + far * TILE_TICKS;
         int goes = 60 + radius * TILE_TICKS + far * TILE_TICKS;
         later(comes, () -> {
-            // Blood doesn't run through whatever stands there.
+            // Something may have been put there since.
             if (!floor.isPassable()) {
                 return;
             }

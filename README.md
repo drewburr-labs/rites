@@ -17,6 +17,7 @@ Each rite has a page hidden in chests. It hints at what the rite gives, and says
 | The Calling | Mineshafts, trial chambers | 10% |
 | The Vigil | Ancient cities | 10% |
 | The Tithe | Nether fortresses, bastions | 20% |
+| The Return | Desert pyramids, strongholds | 15% |
 
 Pages only appear in chests nobody has opened yet, so existing worlds have them too.
 
@@ -133,6 +134,29 @@ The rite breaks if everyone is down, or if anyone leaves, wears armor, holds a s
 ### Outsiders
 
 Watching from outside is safe. Stepping inside hurts more every second and kills in about five, whatever you wear, but doesn't break the rite. Hitting, healing or raising anyone, hitting a monster, touching a block, or sending anything in does. Whoever does it is named to everyone nearby, loses half their hearts for twice as long as the group, and has the remaining monsters to deal with.
+
+## The Return
+
+Binds one piece of gear to you with **Soulbound**: when you die, it stays with you. It works on anything that wears out, such as armor, weapons, tools and elytra. It only knows whoever performed the rite. If someone else dies with it, it drops.
+
+### The altar
+
+- A sculk catalyst
+- Four soul lanterns, each four blocks from it to the north, east, south and west, level with the catalyst
+- A round floor of 68 sculk, level with the ground
+- Open sky above
+
+You can grow the floor. Whatever dies beside a sculk catalyst turns the ground around it to sculk, if that ground is dirt, stone, sand or the like.
+
+### The rite
+
+1. On the night of a full moon, lay the piece on the catalyst and the offerings on the lanterns: 1 name tag to the north, 8 leads to the east, 16 ender pearls to the south, 1 netherite ingot to the west. An empty hand takes them back.
+2. Use the book on the catalyst.
+3. Bow: sneak close to it and look down at it for 5 seconds. Then you die. Your body stays, and your soul is cast 50 blocks away.
+4. Follow the thread of light and touch your body within 60 seconds. As a soul you can't fight or use anything, and nothing but the spirits can touch you.
+5. Five spirits hunt you. Each touch throws you back, and the third is the last. Anyone else can see them and strike them down.
+
+If you are too late, taken, or leave the server, you really die at the altar and drop what you carry. The offerings are gone. The piece stays on the altar.
 
 ## Helpers
 

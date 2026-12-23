@@ -210,6 +210,14 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("tithe: helping someone through an outgrown one", this::titheHelp);
                 fresh("tithe: dying does not end the loss", this::titheDeath);
                 fresh("tithe: the server stopping returns the offerings", this::titheReload);
+                fresh("return: die, come back, and keep it from then on", this::returnWhole);
+                fresh("return: a soul can do nothing else", this::returnSoul);
+                fresh("return: the spirits hunt, and three touches are a death", this::returnTaken);
+                fresh("return: too late is a death", this::returnLate);
+                fresh("return: the living can strike the spirits", this::returnHelp);
+                fresh("return: leaving is a death", this::returnQuit);
+                fresh("return: the server stopping gives everything back", this::returnReload);
+                fresh("return: when it refuses", this::returnRefusals);
                 // Never filtered out, because the second boot depends on it.
                 reset();
                 scenario("lay gear before a restart", this::beforeRestart);
@@ -449,6 +457,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 "40 seconds", "sneaks", "looks down", "use this book on it"));
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(2)), List.of("more hearts", "Crying Obsidian", "Red Nether Bricks", "7: 112, 2, 1",
                 "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "1 Heart Of The Sea", "Use 1 Totem Of Undying on the Crying Obsidian", "Cauldron", "use this book on the Crying Obsidian"));
+        checkBook(sync(() -> ann.bukkit.getInventory().getItem(3)), List.of("Soulbound", "Sculk Catalyst", "Soul Lantern", "68 Sculk", "full moon", "1 Name Tag", "16 Ender Pearl",
+                "50 blocks", "60 seconds", "5 spirits"));
     }
 
     private void checkBook(ItemStack book, List<String> mentions) {
@@ -681,7 +691,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 }
             }
         }
-        check(places == 18, "every place should be tried, got " + places);
+        check(places == 24, "every place should be tried, got " + places);
         sync(() -> {
             block.setType(Material.AIR);
             rites.saveResource("config.yml", true);
@@ -691,11 +701,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
     }
 
     private void pageRead() throws Exception {
-        for (String rite : List.of("calling", "vigil", "tithe")) {
+        for (String rite : List.of("calling", "vigil", "tithe", "return")) {
             ItemStack page = page(rite);
             checkBook(page, List.of("Torn Page", "Lectern", "Four Bookshelves", "3 empty blocks", "Candle", "Book and Quill", "must be dark", "same order", "sneak by the Lectern"));
             String hint = PlainTextComponentSerializer.plainText().serialize(((BookMeta) page.getItemMeta()).page(1));
-            check(!hint.contains("Magnet") && !hint.contains("Night") && !hint.contains("hearts"), "a page should only hint: " + hint);
+            check(!hint.contains("Magnet") && !hint.contains("Night") && !hint.contains("hearts") && !hint.contains("Soulbound"), "a page should only hint: " + hint);
             check(sync(() -> Bukkit.getCraftingRecipe(new ItemStack[] {page, new ItemStack(Material.WRITABLE_BOOK), null, null, null, null, null, null, null}, world)) == null,
                     "a page should not be copied");
         }
@@ -1759,11 +1769,11 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 10") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 11") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 4, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
             check("full".equals(rites.getConfig().getString("effects")) && saved.contains("effects: full"), "should gain the effects");
-            check(rites.readings().pages().keySet().equals(java.util.Set.of("calling", "vigil", "tithe")), "should gain the pages");
+            check(rites.readings().pages().keySet().equals(java.util.Set.of("calling", "vigil", "tithe", "return")), "should gain the pages");
             for (String item : List.of("golden_carrot", "diamond")) {
                 rites.getConfig().set("config-version", 2);
                 rites.getConfig().set("rites.vigil.offerings.north.item", item);
@@ -1913,8 +1923,25 @@ public final class RitesTest extends JavaPlugin implements Listener {
         curtain();
     }
 
+    /** Blood that can be seen in this column, as heights above the altar's floor. */
+    private List<Integer> bloodAt(int x, int z) throws Exception {
+        return sync(() -> world.getEntitiesByClass(org.bukkit.entity.BlockDisplay.class).stream()
+                .filter(display -> display.getBlock().getMaterial() == Material.RED_CONCRETE && display.getTransformation().getScale().y() > 0.01)
+                .filter(display -> display.getLocation().getBlockX() == centre.getX() + x && display.getLocation().getBlockZ() == centre.getZ() + z)
+                .map(display -> display.getLocation().getBlockY() - centre.getY()).sorted().toList());
+    }
+
     private void showTithe() throws Exception {
         openTithe();
+        sync(() -> {
+            // Past the edge to the north east, a wall with a dry block behind it. To the south west, a hole two deep.
+            for (int[] at : new int[][] {{5, -4}, {6, -4}, {4, -5}, {4, -6}, {5, -6}, {6, -5}}) {
+                centre.getRelative(at[0], 0, at[1]).setType(Material.STONE);
+            }
+            centre.getRelative(-5, -1, 4).setType(Material.AIR);
+            centre.getRelative(-5, -2, 4).setType(Material.AIR);
+            return null;
+        });
         for (int i = 0; i < 4; i++) {
             bleed(ann, i, SMALL);
             pause(10);
@@ -1928,10 +1955,19 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(50);
         long flood = blood();
         // Every tile but the four cauldrons, next to what pours over them and what ran before.
-        check(flood > 108, "the whole floor should be under blood, got " + flood);
+        check(flood > 200, "the whole floor and more should be under blood, got " + flood);
+        check(bloodAt(4, 3).equals(List.of(0)) && bloodAt(3, 6).equals(List.of(0)), "it should run over the edge, " + bloodAt(4, 3) + bloodAt(3, 6));
+        check(bloodAt(5, -5).isEmpty() && bloodAt(5, -4).isEmpty(), "it should not run through walls");
+        check(bloodAt(-5, 4).equals(List.of(-2, -1, 0)), "it should fall into the hole, got " + bloodAt(-5, 4));
+        check(bloodAt(0, 16).isEmpty() && bloodAt(10, 10).isEmpty(), "it should end somewhere");
         pause(50);
         check(blood() < flood, "it should drain");
         curtain();
+        sync(() -> {
+            centre.getRelative(-5, -1, 4).setType(Material.GRASS_BLOCK);
+            centre.getRelative(-5, -2, 4).setType(Material.DIRT);
+            return null;
+        });
         check(sync(() -> DiamondAltar.floor(SMALL).stream().filter(tile -> centre.getRelative(tile.x(), 0, tile.z()).getType() != Material.AIR).count()) == 4,
                 "only the cauldrons should stand there");
     }
@@ -3056,6 +3092,311 @@ public final class RitesTest extends JavaPlugin implements Listener {
         about(most(ann), 20, "her hearts should be back");
     }
 
+    // The return
+
+    private static final Material[] TIES = {Material.NAME_TAG, Material.LEAD, Material.ENDER_PEARL, Material.NETHERITE_INGOT};
+    private static final int[] TIED = {1, 8, 16, 1};
+
+    private void grave() throws Exception {
+        sync(() -> {
+            centre.setType(Material.SCULK_CATALYST);
+            for (int i = 0; i < 4; i++) {
+                pedestal(i).setType(Material.SOUL_LANTERN);
+            }
+            floor(Material.SCULK);
+            world.setFullTime(14000);
+            return null;
+        });
+        pause(4);
+    }
+
+    private void giveTies() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            hand(ann, new ItemStack(TIES[i], TIES[i].getMaxStackSize()));
+            click(ann, pedestal(i));
+            check(count(TIES[i]) == TIES[i].getMaxStackSize() - TIED[i], TIES[i] + " should cost " + TIED[i]);
+            pause(2);
+        }
+        sync(() -> {
+            ann.bukkit.getInventory().clear();
+            return null;
+        });
+    }
+
+    private com.drewburr.rites.soul.ReturnSession soul() throws Exception {
+        return sync(() -> rites.returns().session(centre));
+    }
+
+    /** Up to the moment Ann's soul lands. */
+    private void dieHere() throws Exception {
+        grave();
+        lay(ann, Material.DIAMOND_SWORD);
+        giveTies();
+        check(displays() == 5, "five things should wait, got " + displays());
+        pause(10);
+        begin(ann);
+        check(displays() == 1 && soul() != null, "it should take all but the sword, left " + displays());
+        stand(ann, 0, -1.6);
+        sync(() -> {
+            bow(ann);
+            return null;
+        });
+        await(140, () -> rites.returns().session(centre).isSoul());
+        check(soul().isSoul(), "her heart should stop");
+        sync(() -> {
+            ann.bukkit.setSneaking(false);
+            return null;
+        });
+    }
+
+    private long bodies() throws Exception {
+        return sync(() -> (long) world.getEntitiesByClass(org.bukkit.entity.Mannequin.class).size());
+    }
+
+    private List<org.bukkit.entity.Vex> hungry() {
+        return List.copyOf(world.getEntitiesByClass(org.bukkit.entity.Vex.class));
+    }
+
+    private void returned() throws Exception {
+        pause(6);
+        check(soul() == null && bodies() == 0 && sync(this::hungry).isEmpty(), "nothing of it should be left");
+        Player now = sync(() -> Bukkit.getPlayer("Ann"));
+        check(now == null || sync(() -> !now.hasPotionEffect(PotionEffectType.DARKNESS) && !now.hasPotionEffect(PotionEffectType.INVISIBILITY)), "she should see and be seen");
+    }
+
+    private void returnWhole() throws Exception {
+        dieHere();
+        Location home = soul().home();
+        double far = sync(() -> ann.bukkit.getLocation().distance(home));
+        check(far > 45 && far < 60, "her soul should be 50 blocks away, is " + far);
+        check(bodies() == 1 && sync(this::hungry).size() == 5, "her body should stay, and five should hunt her");
+        pause(4);
+        check(sync(() -> ann.bukkit.hasPotionEffect(PotionEffectType.DARKNESS)), "it should be dark");
+        sync(() -> {
+            ann.walkTo(home);
+            return null;
+        });
+        returned();
+        check(!sync(() -> ann.bukkit.isDead()), "she should live");
+        hand(ann, null);
+        pause(10);
+        click(ann, centre);
+        ItemStack sword = held(ann);
+        check(sword.getType() == Material.DIAMOND_SWORD && sword.getEnchantmentLevel(com.drewburr.rites.enchant.Soulbound.get()) == 1, "the sword should be bound, got " + sword);
+        check(sword.lore().stream().map(PlainTextComponentSerializer.plainText()::serialize).toList().equals(List.of("Bound to Ann")), "it should say to whom");
+        curtain();
+
+        // Twice, and among other things.
+        for (int i = 0; i < 2; i++) {
+            sync(() -> {
+                ann.bukkit.getInventory().clear();
+                ann.bukkit.getInventory().setItem(5, sword);
+                ann.bukkit.getInventory().setItem(6, new ItemStack(Material.DIRT, 3));
+                return null;
+            });
+            annDies();
+            check(sync(() -> sword.equals(Bukkit.getPlayer("Ann").getInventory().getItem(5))), "she should wake up with her sword where it was");
+            check(dropped(Material.DIRT) == 3 && dropped(Material.DIAMOND_SWORD) == 0, "only the rest should drop");
+            sync(() -> {
+                world.getEntitiesByClass(Item.class).forEach(Entity::remove);
+                return null;
+            });
+            annComesBack();
+        }
+        // It doesn't know anyone else.
+        FakePlayer ben = join("Ben");
+        sync(() -> {
+            ben.bukkit.getInventory().setItem(0, sword);
+            ben.bukkit.setHealth(0);
+            return null;
+        });
+        check(dropped(Material.DIAMOND_SWORD) == 1, "Ben should lose it");
+        sync(() -> {
+            world.getEntitiesByClass(Item.class).forEach(Entity::remove);
+            ann.bukkit.getInventory().clear();
+            return null;
+        });
+        pause(10);
+        hand(ann, sword);
+        forget();
+        click(ann, centre);
+        whispered("This piece already knows you.");
+    }
+
+    private void returnSoul() throws Exception {
+        dieHere();
+        Location home = soul().home();
+        FakePlayer ben = join("Ben");
+        sync(() -> {
+            hungry().forEach(Entity::remove);
+            Location here = ann.bukkit.getLocation();
+            ann.bukkit.setNoDamageTicks(0);
+            ann.bukkit.damage(5);
+            check(ann.bukkit.getHealth() == 20, "nothing living should hurt her");
+            org.bukkit.entity.Cow cow = world.spawn(here, org.bukkit.entity.Cow.class);
+            cow.damage(5, ann.bukkit);
+            check(cow.getHealth() == 10, "she should not hurt anything");
+            cow.remove();
+            ann.bukkit.teleport(home);
+            check(ann.bukkit.getLocation().distance(here) < 1, "no other way back should work");
+            check(!ann.bukkit.breakBlock(here.getBlock().getRelative(0, -1, 0)), "she should not dig");
+            ann.bukkit.getInventory().setItemInMainHand(new ItemStack(Material.DIRT));
+            check(!ann.bukkit.dropItem(false) || world.getEntitiesByClass(Item.class).isEmpty(), "she should not drop anything");
+            // Nor can anyone take the altar apart behind her back.
+            check(!ben.bukkit.breakBlock(pedestal(0)) && pedestal(0).getType() == Material.SOUL_LANTERN, "the altar should be safe");
+            ben.click(centre);
+            return null;
+        });
+        check(displays() == 1 && soul().isSoul(), "it should go on");
+        sync(() -> {
+            // What dies beside the altar feeds it, but not now.
+            org.bukkit.entity.Zombie zombie = world.spawn(at(1, 2), org.bukkit.entity.Zombie.class);
+            zombie.damage(1000, ben.bukkit);
+            ann.walkTo(home);
+            return null;
+        });
+        returned();
+        check(sync(() -> rites.returns().rite().altar().isComplete(centre)), "the altar should be whole");
+    }
+
+    private void died(String how) throws Exception {
+        pause(4);
+        check(sync(() -> ann.bukkit.isDead()), "she should be dead");
+        check(sync(() -> ann.bukkit.getLocation().distance(centre.getLocation())) < 5, "at the altar");
+        told(ann, how);
+        check(displays() == 1, "only the sword should be left, got " + displays());
+        check(sync(() -> world.getEntitiesByClass(ItemDisplay.class).iterator().next().getItemStack().getEnchantments().isEmpty()), "and not be bound");
+        returned();
+        sync(() -> {
+            ann.bukkit.spigot().respawn();
+            return null;
+        });
+        annComesBack();
+    }
+
+    private void returnTaken() throws Exception {
+        dieHere();
+        Location home = soul().home();
+        // She stands where she lands, so they get her every time.
+        await(1100, () -> ann.bukkit.isDead());
+        check(sync(ann::lately).stream().anyMatch(said -> said.startsWith("It had you. One more")), "she should be warned, was told " + sync(ann::lately));
+        check(home != null, "she should have had a body");
+        died("Ann was taken.");
+    }
+
+    private void returnLate() throws Exception {
+        dieHere();
+        sync(() -> {
+            hungry().forEach(Entity::remove);
+            return null;
+        });
+        pause(1100);
+        check(soul().isSoul(), "there should still be time");
+        pause(130);
+        died("Ann could not find the way back.");
+    }
+
+    private void returnHelp() throws Exception {
+        dieHere();
+        FakePlayer ben = join("Ben");
+        Location home = soul().home();
+        sync(() -> {
+            for (org.bukkit.entity.Vex vex : hungry()) {
+                vex.damage(1000);
+                check(vex.isValid(), "nothing but the living should hurt them");
+                vex.setNoDamageTicks(0);
+                vex.damage(1000, ben.bukkit);
+            }
+            return null;
+        });
+        pause(30);
+        check(sync(this::hungry).isEmpty() && soul().isSoul(), "Ben should clear the way");
+        check(sync(() -> world.getEntitiesByClass(Item.class).isEmpty()), "and find nothing on them");
+        sync(() -> {
+            ann.walkTo(home);
+            return null;
+        });
+        returned();
+    }
+
+    private void returnQuit() throws Exception {
+        dieHere();
+        sync(() -> {
+            ann.bukkit.getInventory().setItem(3, new ItemStack(Material.EMERALD, 7));
+            ann.leave();
+            players.remove(ann);
+            return null;
+        });
+        pause(6);
+        check(dropped(Material.EMERALD) == 7, "she should drop what she had");
+        check(sync(() -> world.getEntitiesByClass(Item.class).iterator().next().getLocation().distance(centre.getLocation())) < 6, "at the altar");
+        returned();
+        sync(() -> {
+            ann = new FakePlayer("Ann", at(0, -2), true);
+            players.add(ann);
+            return null;
+        });
+        pause(4);
+        check(sync(() -> ann.bukkit.isDead()) && count(Material.EMERALD) == 0, "leaving should not cheat death");
+        sync(() -> {
+            ann.bukkit.spigot().respawn();
+            return null;
+        });
+        annComesBack();
+    }
+
+    private void returnReload() throws Exception {
+        dieHere();
+        sync(() -> {
+            rites.reload();
+            return null;
+        });
+        returned();
+        check(sync(() -> !ann.bukkit.isDead() && ann.bukkit.getLocation().distance(centre.getLocation()) < 5), "she should be back in her body");
+        check(displays() == 1, "the sword should lie where it was");
+        for (int i = 0; i < 4; i++) {
+            check(dropped(TIES[i]) + count(TIES[i]) == TIED[i], TIES[i] + " should come back");
+        }
+    }
+
+    private void returnRefusals() throws Exception {
+        grave();
+        sync(() -> {
+            world.setFullTime(24000 + 6000);
+            pedestal(1).setType(Material.AIR);
+            return null;
+        });
+        forget();
+        begin(ann);
+        for (String line : List.of("Missing Soul Lantern, 4 blocks east of the Sculk Catalyst.", "Nothing lies on the Sculk Catalyst. Use the piece on it.",
+                "The north waits for 1 Name Tag.", "The south waits for 16 Ender Pearl.", "Still needed: night.", "Still needed: full moon.")) {
+            told(ann, "- " + line);
+        }
+        grave();
+        for (Material item : List.of(Material.DIRT, Material.DIAMOND, Material.BOOK)) {
+            hand(ann, new ItemStack(item));
+            pause(10);
+            click(ann, centre);
+            check(displays() == 0, item + " can't be bound");
+        }
+        for (Material item : List.of(Material.ELYTRA, Material.NETHERITE_PICKAXE, Material.BOW, Material.SHIELD, Material.IRON_BOOTS)) {
+            check(com.drewburr.rites.enchant.Soulbound.get().canEnchantItem(new ItemStack(item)), item + " can be bound");
+        }
+        // Her bow never comes.
+        sync(() -> {
+            world.getEntitiesByClass(ItemDisplay.class).forEach(Entity::remove);
+            ann.bukkit.getInventory().clear();
+            return null;
+        });
+        lay(ann, Material.DIAMOND_SWORD);
+        giveTies();
+        pause(10);
+        begin(ann);
+        pause(620);
+        told(ann, "The moment has passed. The rite is broken.");
+        check(!sync(() -> ann.bukkit.isDead()) && displays() == 1, "that should cost the offerings, and nothing more");
+    }
+
     private void beforeRestart() throws Exception {
         titheBreaks("Ann is hiding behind armor.", () -> ann.bukkit.getInventory().setHelmet(new ItemStack(Material.IRON_HELMET)));
         sync(() -> {
@@ -3152,6 +3493,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             case LODESTONE -> "calling";
             case TINTED_GLASS -> "vigil";
             case CRYING_OBSIDIAN -> "tithe";
+            case SCULK_CATALYST -> "return";
             default -> throw new IllegalStateException("no altar at " + centre);
         });
         useOnCentre(player, guide(rite));
