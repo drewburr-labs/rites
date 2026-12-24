@@ -21,7 +21,7 @@ public record Rite(
         Answer answer,
         Failure failure) implements Guide {
 
-    public record Failure(boolean destroysPedestal, double nitwitWanderChance) {}
+    public record Failure(boolean destroysPedestal) {}
 
     @Override
     public ItemStack book() {

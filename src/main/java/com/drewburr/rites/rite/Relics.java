@@ -126,17 +126,6 @@ public final class Relics implements Listener {
         location.getWorld().dropItem(location, item);
     }
 
-    /** Villagers in a rite stand still. Marked, so a crash can't leave one frozen forever. */
-    public void hold(Villager villager) {
-        villager.setAware(false);
-        villager.getPersistentDataContainer().set(heldKey, PersistentDataType.BOOLEAN, true);
-    }
-
-    public void release(Villager villager) {
-        villager.setAware(true);
-        villager.getPersistentDataContainer().remove(heldKey);
-    }
-
     @EventHandler
     public void onEntitiesLoad(EntitiesLoadEvent event) {
         event.getEntities().forEach(this::adopt);
@@ -145,9 +134,10 @@ public final class Relics implements Listener {
     private void adopt(Entity entity) {
         if (entity instanceof ItemDisplay display && display.getPersistentDataContainer().has(kindKey)) {
             known.add(display);
-        } else if (entity instanceof Villager villager && villager.getPersistentDataContainer().has(heldKey)
-                && !rites.isHolding(villager)) {
-            release(villager);
+        } else if (entity instanceof Villager villager && villager.getPersistentDataContainer().has(heldKey)) {
+            // Villagers used to take part, and a crash could leave one standing still.
+            villager.setAware(true);
+            villager.getPersistentDataContainer().remove(heldKey);
         }
     }
 

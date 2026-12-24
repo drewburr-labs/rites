@@ -11,7 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
-/** The candles are lit in compass order, each by whoever stands there. */
+/** The candles are lit in compass order. */
 public final class KindleStep implements Step {
     private final int seconds;
     private int index;
@@ -35,8 +35,8 @@ public final class KindleStep implements Step {
     }
 
     @Override
-    public String hint(RiteSession session, Player player) {
-        return player.equals(session.giver(point())) ? "The " + point().label() + " waits for a flame." : "Hold your place.";
+    public String hint(RiteSession session) {
+        return "The " + point().label() + " waits for a flame.";
     }
 
     @Override
@@ -69,16 +69,8 @@ public final class KindleStep implements Step {
         if (clicked.ordinal() < index) {
             return Result.CONTINUE;
         }
-        if (!player.equals(session.giver(clicked))) {
-            session.tell(player, "This is not yours to light.");
-            return Result.CONTINUE;
-        }
         if (clicked != point()) {
             return Result.broken("The flames were out of order.");
-        }
-        if (session.isAbsent(clicked)) {
-            session.tell(player, "Nobody is here to bear it.");
-            return Result.CONTINUE;
         }
         Block candle = session.pedestal(clicked);
         Candles.set(candle, true);
@@ -88,7 +80,6 @@ public final class KindleStep implements Step {
         } else {
             player.getInventory().setItemInMainHand(held.getAmount() == 1 ? null : held.asQuantity(held.getAmount() - 1));
         }
-        session.tempt();
         index++;
         session.resetClock();
         return index == Point.values().length ? Result.DONE : Result.CONTINUE;

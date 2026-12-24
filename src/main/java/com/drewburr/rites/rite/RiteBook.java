@@ -94,8 +94,6 @@ public final class RiteBook {
         pages.add(page("The answer", "Stand back and wait. When the rite is answered, take the piece with an empty hand."));
         pages.add(page("If it breaks", "A wrong or late act breaks the rite. So does leaving."
                 + "\n\nThe offerings burn. The piece survives."));
-        pages.add(page("Helpers", "You can do this alone.\n\nWhoever stands by a pedestal when it begins must act there,"
-                + " stay, and come in at the end."));
         return pages;
     }
 

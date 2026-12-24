@@ -1,18 +1,14 @@
 package com.drewburr.rites.rite.step;
 
-import com.drewburr.rites.rite.Bearer;
 import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteBook;
 import com.drewburr.rites.rite.RiteSession;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Player;
 
-/** Everyone steps in to the altar, as the gear will draw things in, and stays for a moment. */
+/** The caller steps in to the altar, as the gear will draw things in, and stays for a moment. */
 public final class GatherStep implements Step {
     private static final double CLOSE = 2.8;
-    private static final double VILLAGER_PLACE = 1.8;
-
     private static final int STAY = 40;
 
     private final int seconds;
@@ -28,16 +24,13 @@ public final class GatherStep implements Step {
     }
 
     @Override
-    public String hint(RiteSession session, Player player) {
-        if (!isClose(session, player)) {
-            return "Be drawn in.";
-        }
-        return "Stay close.";
+    public String hint(RiteSession session) {
+        return isClose(session, session.caller()) ? "Stay close." : "Be drawn in.";
     }
 
     @Override
     public String describe(Rite rite) {
-        return "Everyone steps in to the altar and stays (" + seconds + "s)";
+        return "Step in to the altar and stay (" + seconds + "s)";
     }
 
     @Override
@@ -47,33 +40,13 @@ public final class GatherStep implements Step {
 
     @Override
     public String instructions(Rite rite) {
-        return "Step in close to the " + RiteBook.name(rite.altar().centre()) + ", helpers too, and stay there.";
-    }
-
-    @Override
-    public void begin(RiteSession session) {
-        for (Bearer bearer : session.bearers()) {
-            recall(session, bearer);
-        }
-    }
-
-    @Override
-    public void recall(RiteSession session, Bearer bearer) {
-        drawIn(session, bearer);
-    }
-
-    static void drawIn(RiteSession session, Bearer bearer) {
-        bearer.sendTo(bearer.point().standing(session.centre(), VILLAGER_PLACE));
+        return "Step in close to the " + RiteBook.name(rite.altar().centre()) + ", and stay there.";
     }
 
     @Override
     public Result tick(RiteSession session) {
         session.drawOfferings(0.8);
-        boolean allIn = isClose(session, session.caller());
-        for (Bearer bearer : session.bearers()) {
-            allIn &= !bearer.isWandering() && isClose(session, bearer.entity());
-        }
-        stayed = allIn ? stayed + RiteSession.PERIOD : 0;
+        stayed = isClose(session, session.caller()) ? stayed + RiteSession.PERIOD : 0;
         return stayed >= STAY ? Result.DONE : Result.CONTINUE;
     }
 

@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 12;
+    private static final int LATEST = 13;
 
     private ConfigUpdater() {}
 
@@ -47,6 +47,9 @@ final class ConfigUpdater {
         if (version == 11) {
             breakSoul(config, defaults);
         }
+        if (version < 13) {
+            dismissHelpers(config, defaults);
+        }
         if (!config.contains("effects", true)) {
             config.set("effects", defaults.getString("effects"));
             config.setComments("effects", defaults.getComments("effects"));
@@ -54,6 +57,26 @@ final class ConfigUpdater {
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));
         return true;
+    }
+
+    /** Others used to stand in at the pedestals. Now a rite is performed by one person. */
+    private static void dismissHelpers(FileConfiguration config, Configuration defaults) {
+        ConfigurationSection rites = config.getConfigurationSection("rites");
+        if (rites == null) {
+            return;
+        }
+        for (String id : rites.getKeys(false)) {
+            String path = "rites." + id;
+            for (String point : List.of("north", "east", "south", "west")) {
+                config.set(path + ".offerings." + point + ".villagers", null);
+            }
+            config.set(path + ".failure.nitwit-wander-chance", null);
+            for (String described : List.of(path + ".offerings", path + ".steps", path + ".failure")) {
+                if (config.contains(described, true) && defaults.contains(described)) {
+                    config.setComments(described, defaults.getComments(described));
+                }
+            }
+        }
     }
 
     /** The way back used to be one short dash. How far and how long are only changed if the owner hasn't. */

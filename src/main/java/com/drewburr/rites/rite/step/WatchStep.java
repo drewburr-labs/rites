@@ -36,11 +36,8 @@ public final class WatchStep implements Step {
     }
 
     @Override
-    public String hint(RiteSession session, Player player) {
-        if (!isLow()) {
-            return "Keep watch.";
-        }
-        return player.equals(session.giver(point())) ? "The " + point().label() + " flame is spent. Let it go." : "Hold your place.";
+    public String hint(RiteSession session) {
+        return isLow() ? "The " + point().label() + " flame is spent. Let it go." : "Keep watch.";
     }
 
     @Override
@@ -88,22 +85,13 @@ public final class WatchStep implements Step {
             // Already out. Most likely the button is still down.
             return Result.CONTINUE;
         }
-        if (!player.equals(session.giver(clicked))) {
-            session.tell(player, "This is not yours to end.");
-            return Result.CONTINUE;
-        }
         if (clicked != point() || !isLow()) {
             return Result.broken("The flame was not finished.");
-        }
-        if (session.isAbsent(clicked)) {
-            session.tell(player, "Nobody is here to bear it.");
-            return Result.CONTINUE;
         }
         Candles.set(session.pedestal(clicked), false);
         session.pedestal(clicked).getWorld().playSound(session.pedestal(clicked).getLocation().toCenterLocation(),
                 Sound.BLOCK_CANDLE_EXTINGUISH, 1.5f, 0.8f);
         session.spend(clicked);
-        session.tempt();
         index++;
         waited = 0;
         session.resetClock();

@@ -1,7 +1,5 @@
 package ritestest;
 
-import com.destroystokyo.paper.entity.villager.Reputation;
-import com.destroystokyo.paper.entity.villager.ReputationType;
 import com.drewburr.rites.RitesPlugin;
 import com.drewburr.rites.enchant.Magnet;
 import com.drewburr.rites.enchant.NightSight;
@@ -40,15 +38,11 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Villager;
-import org.bukkit.entity.Witch;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.weather.LightningStrikeEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -140,13 +134,10 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("using the book again changes nothing", this::bookAgain);
                 fresh("the storm ending breaks the rite", this::stormEnds);
                 fresh("running out of time breaks the rite", this::timeout);
-                fresh("two helpers", this::group);
-                fresh("a helper leaving breaks the rite", this::helperLeaves);
-                fresh("four villagers", this::villagers);
-                fresh("strangers and wrong trades don't help", this::unwillingVillagers);
+                fresh("bystanders take no part", this::bystanders);
+                fresh("a rite that breaks only finds its caller", this::bystandersSpared);
                 fresh("breaking the altar drops the gear", this::brokenAltar);
                 fresh("reload mid-rite returns the offerings", this::reload);
-                fresh("nitwit wanders and is fetched", this::nitwit);
                 fresh("vigil: solo", this::vigilSolo);
                 fresh("vigil: only on a dark new moon night", this::vigilConditions);
                 fresh("vigil: offering apples is not eating them", this::vigilApples);
@@ -159,8 +150,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
                 fresh("vigil: looking straight breaks the bow", () -> looking(0, 0));
                 fresh("vigil: looking down but away breaks the bow", () -> looking(90, 30));
                 fresh("vigil: the bow waits for a lowered head", this::vigilUnlowered);
-                fresh("vigil: a helper looking up breaks it", this::vigilHelperLooksUp);
-                fresh("vigil: two helpers", this::vigilGroup);
+                fresh("vigil: bystanders take no part", this::vigilBystander);
                 fresh("vigil: only helmets", this::vigilHelmetsOnly);
                 fresh("night sight follows the helmet", this::nightSight);
                 fresh("an older config gains the vigil once", this::oldConfig);
@@ -452,9 +442,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
         });
         check(book.getType() == Material.WRITTEN_BOOK, "should hold a book, got " + book);
         checkBook(book, List.of("Magnet", "Lodestone", "Chiseled Copper", "68 Iron Block", "5, 7, 9, 9, 9, 9, 9, 7, 5", "thunderstorm", "North: 16 Iron Block",
-                "West: 16 Redstone Block", "3 laps", "looks down at it for 5", "use this book on it"));
+                "West: 16 Redstone Block", "3 laps", "look down at it for 5", "use this book on it"));
         checkBook(vigil, List.of("Night Sight", "Tinted Glass", "68 Polished Blackstone", "North: 16 Golden Apple", "new moon", "no light", "Flint and Steel",
-                "40 seconds", "sneaks", "looks down", "use this book on it"));
+                "40 seconds", "Sneak by", "look down", "use this book on it"));
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(2)), List.of("more hearts", "Crying Obsidian", "Red Nether Bricks", "7: 112, 2, 1",
                 "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "1 Heart Of The Sea", "Use 1 Totem Of Undying on the Crying Obsidian", "Cauldron", "use this book on the Crying Obsidian"));
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(3)), List.of("Soulbound", "Sculk Catalyst", "Soul Lantern", "68 Sculk", "full moon", "1 Name Tag", "16 Ender Pearl",
@@ -1173,112 +1163,68 @@ public final class RitesTest extends JavaPlugin implements Listener {
         broken(1);
     }
 
-    private void group() throws Exception {
+    private void bystanders() throws Exception {
         FakePlayer ben = join("Ben");
-        FakePlayer cat = join("Cat");
-        lay(ann, Material.DIAMOND_CHESTPLATE);
+        var smith = sync(() -> world.spawn(at(3, 0), org.bukkit.entity.Villager.class, villager -> villager.setProfession(org.bukkit.entity.Villager.Profession.MASON)));
+        // Right where he would once have been given a part
         stand(ben, 0, -3.2);
-        stand(cat, 3.2, 0);
-        begin(ann);
-        gift(ann, 0, 64);
-        check(displays() == 1, "the caller can't give for Ben");
-        gift(ben, 0, 64);
-        gift(cat, 1, 64);
-        gift(ann, 2, 64);
-        gift(ann, 3, 64);
-        check(held(ben).getAmount() == 48, "helpers should not raise the price");
-        walk(ann, 3, 1);
-        stand(ann, 0, -1.6);
-        bowAll(ann);
-        pause(70);
-        check(displays() == 5, "Ben and Cat haven't stepped in yet");
-        stand(ben, 1.6, 0);
-        stand(cat, -1.6, 0);
-        bowAll(ann, ben, cat);
-        pause(80);
-        check(level(gear().getFirst()) == 1, "it should have Magnet I");
-    }
-
-    private void helperLeaves() throws Exception {
-        FakePlayer ben = join("Ben");
-        lay(ann, Material.DIAMOND_CHESTPLATE);
-        stand(ben, 0, -3.2);
-        begin(ann);
-        gift(ben, 0, 16);
-        stand(ben, 0, 40);
-        pause(5);
-        broken(1);
-    }
-
-    private void villagers() throws Exception {
-        List<Villager> circle = List.of(villager(0, Villager.Profession.TOOLSMITH, true), villager(1, Villager.Profession.MASON, true),
-                villager(2, Villager.Profession.CLERIC, true), villager(3, Villager.Profession.LIBRARIAN, true));
-        pause(5);
         lay(ann, Material.DIAMOND_CHESTPLATE);
         begin(ann);
-        check(sync(() -> circle.stream().noneMatch(Villager::isAware)), "villagers should be held");
-        gifts(ann);
-        walk(ann, 3, 1);
-        stand(ann, 0, -1.6);
-        pause(40);
-        bowAll(ann);
-        pause(80);
-        check(level(gear().getFirst()) == 1, "it should have Magnet I");
-        check(sync(() -> circle.stream().allMatch(v -> v.isValid() && v.isAware())), "villagers should be free and unharmed");
-
         sync(() -> {
-            world.getEntitiesByClass(ItemDisplay.class).forEach(Entity::remove);
-            for (Point point : Point.values()) {
-                circle.get(point.ordinal()).teleport(point.standing(centre, 3));
-            }
-            ann.bukkit.setHealth(20);
+            ben.clearReceived();
             return null;
         });
+        gift(ben, 0, 64);
+        check(held(ben).getAmount() == 64 && displays() == 1, "Ben has nothing to give here");
+        check(sync(ben::whispers).contains("This is not your rite."), "he should be told so, was told " + sync(ben::whispers));
+        gift(ben, 2, 64);
+        check(displays() == 1, "nor can he spoil it");
+        gifts(ann);
+        check(displays() == 5, "Ann should give all four herself");
+        // He may come and go as he likes.
+        stand(ben, 0, 60);
+        walk(ann, 3, 1);
+        stand(ann, 0, -1.6);
+        bowAll(ann);
+        pause(80);
+        check(level(gear().getFirst()) == 1, "it should have Magnet I");
+        check(sync(() -> smith.isValid() && smith.isAware()), "the mason should have been left alone");
+    }
+
+    private void bystandersSpared() throws Exception {
+        FakePlayer ben = join("Ben");
+        stand(ben, 0, 6);
         lay(ann, Material.DIAMOND_CHESTPLATE);
         begin(ann);
         gift(ann, 1, 64);
-        pause(20);
-        check(gear().size() == 1, "gear should survive");
-        check(sync(() -> ann.bukkit.getHealth() < 20 || !world.getEntitiesByClass(Witch.class).isEmpty()), "somebody should be struck");
-        check(sync(() -> circle.stream().filter(Entity::isValid).allMatch(Villager::isAware)), "survivors should be free");
+        broken(1);
+        check(health(ann) < 20 && health(ben) == 20, "only Ann should be struck, Ann has " + health(ann) + " and Ben " + health(ben));
     }
 
-    private void unwillingVillagers() throws Exception {
-        List<Villager> crowd = List.of(villager(0, Villager.Profession.TOOLSMITH, false),
-                villager(1, Villager.Profession.FARMER, true), villager(2, Villager.Profession.CLERIC, true));
-        pause(5);
-        lay(ann, Material.DIAMOND_CHESTPLATE);
+    private void vigilBystander() throws Exception {
+        darkAltar();
+        FakePlayer ben = join("Ben");
+        stand(ben, 0, -3.2);
+        lay(ann, Material.DIAMOND_HELMET);
         begin(ann);
-        check(sync(() -> crowd.get(0).isAware() && crowd.get(1).isAware() && !crowd.get(2).isAware()), "only the cleric should join");
-    }
-
-    private void nitwit() throws Exception {
+        offerLights(ann);
+        light(ben, 0);
+        check(flames() == 0, "Ben can't light it for her");
+        kindle(ann);
+        hand(ben, null);
+        click(ben, pedestal(0));
+        check(flames() == 4, "nor put it out");
+        watch(ann);
+        stand(ann, 0, -1.6);
+        // He stands right there and looks at the sky.
+        stand(ben, 1.6, 0);
         sync(() -> {
-            rites.getConfig().set("rites.calling.failure.nitwit-wander-chance", 1.0);
-            rites.saveConfig();
-            rites.reload();
+            bow(ann);
+            ben.bukkit.setRotation(0, -60);
             return null;
         });
-        Villager fool = villager(0, Villager.Profession.NITWIT, true);
-        pause(5);
-        lay(ann, Material.DIAMOND_CHESTPLATE);
-        begin(ann);
-        gift(ann, 0, 16);
-        check(sync(fool::isAware), "the nitwit should wander");
-        for (int i = 1; i < 4; i++) {
-            gift(ann, i, 16);
-        }
-        walk(ann, 3, 1);
-        stand(ann, 0, -1.6);
-        bowAll(ann);
-        check(displays() == 5, "can't end without the nitwit");
-        sync(() -> new PlayerInteractEntityEvent(ann.bukkit, fool, EquipmentSlot.HAND).callEvent());
-        check(!sync(fool::isAware), "the nitwit should be fetched");
-        // However far it wandered, it has to walk back.
-        await(400, () -> fool.getLocation().distance(centre.getLocation().add(0.5, 0, 0.5)) < 2);
-        bowAll(ann);
-        pause(80);
-        check(level(gear().getFirst()) == 1, "should succeed");
+        pause(400);
+        check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
     }
 
     private void brokenAltar() throws Exception {
@@ -1561,43 +1507,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(sight(gear().getFirst()) == 1, "it should end after a whole bow");
     }
 
-    private void vigilGroup() throws Exception {
-        darkAltar();
-        FakePlayer ben = join("Ben");
-        FakePlayer cat = join("Cat");
-        lay(ann, Material.DIAMOND_HELMET);
-        stand(ben, 0, -3.2);
-        stand(cat, 3.2, 0);
-        begin(ann);
-        List<FakePlayer> givers = List.of(ben, cat, ann, ann);
-        for (int i = 0; i < 4; i++) {
-            hand(givers.get(i), new ItemStack(LIGHTS[i], 64));
-            click(givers.get(i), pedestal(i));
-            pause(2);
-        }
-        light(ann, 0);
-        check(flames() == 0, "the caller can't light Ben's candle");
-        for (int i = 0; i < 4; i++) {
-            light(givers.get(i), i);
-        }
-        for (int i = 0; i < 4; i++) {
-            hand(givers.get(i), null);
-            pause(810);
-            click(givers.get(i), pedestal(i));
-            pause(2);
-        }
-        awaitDark();
-        stand(ann, 0, -1.6);
-        stand(ben, 1.6, 0);
-        stand(cat, -1.6, 0);
-        sync(() -> {
-            players.forEach(this::bow);
-            return null;
-        });
-        pause(390);
-        check(sight(gear().getFirst()) == 1, "the helmet should have Night Sight");
-    }
-
     /** Sneaks and looks down at the glass. */
     private void bow(FakePlayer player) {
         player.bukkit.setSneaking(true);
@@ -1682,42 +1591,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(sight(gear().getFirst()) == 1, "it should succeed, and heads are free after the bow");
     }
 
-    private void vigilHelperLooksUp() throws Exception {
-        darkAltar();
-        FakePlayer ben = join("Ben");
-        lay(ann, Material.DIAMOND_HELMET);
-        stand(ben, 0, -3.2);
-        begin(ann);
-        for (int i = 0; i < 4; i++) {
-            hand(i == 0 ? ben : ann, new ItemStack(LIGHTS[i], 64));
-            click(i == 0 ? ben : ann, pedestal(i));
-            pause(2);
-        }
-        for (int i = 0; i < 4; i++) {
-            light(i == 0 ? ben : ann, i);
-        }
-        for (int i = 0; i < 4; i++) {
-            hand(i == 0 ? ben : ann, null);
-            pause(810);
-            click(i == 0 ? ben : ann, pedestal(i));
-            pause(2);
-        }
-        awaitDark();
-        stand(ann, 0, -1.6);
-        stand(ben, 1.6, 0);
-        sync(() -> {
-            players.forEach(this::bow);
-            return null;
-        });
-        pause(60);
-        sync(() -> {
-            ben.bukkit.setRotation(ben.bukkit.getYaw(), -20);
-            return null;
-        });
-        vigilBroken();
-        check(ann.lately().contains("Ben looked away. The rite is broken."), "it should name Ben: " + ann.lately());
-    }
-
     private void vigilHelmetsOnly() throws Exception {
         darkAltar();
         for (Material item : List.of(Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, Material.ELYTRA,
@@ -1769,7 +1642,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 12") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 13") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 4, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
             check("full".equals(rites.getConfig().getString("effects")) && saved.contains("effects: full"), "should gain the effects");
@@ -1830,6 +1703,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             var soul = rites.returns().rite();
             check(soul.distance() == 45 && soul.seconds() == 75 && soul.spirits().first() == 2 && soul.spirits().touches() == 4, "the return should change, but not what the owner chose: " + soul);
+            rites.getConfig().set("config-version", 12);
+            rites.getConfig().set("rites.calling.offerings.north.villagers", List.of("mason"));
+            rites.getConfig().set("rites.calling.failure.nitwit-wander-chance", 0.2);
+            rites.saveConfig();
+            rites.reload();
+            String now = Files.readString(rites.getDataPath().resolve("config.yml"));
+            check(!now.contains("villagers") && !now.contains("nitwit") && rites.rites().get("calling").offerings().get(Point.NORTH).amount() == 16, "helpers should be gone, and the offerings stay");
             check(!rites.getConfig().contains("return.spirits.count", true), "and lose what it no longer needs");
             rites.getConfig().set("rites.vigil", null);
             rites.saveConfig();
@@ -3627,19 +3507,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
             players.add(player);
             return player;
         });
-    }
-
-    private Villager villager(int point, Villager.Profession profession, boolean trusted) throws Exception {
-        return sync(() -> world.spawn(Point.values()[point].standing(centre, 3), Villager.class, villager -> {
-            villager.setProfession(profession);
-            villager.setVillagerLevel(2);
-            villager.setVillagerExperience(20);
-            if (trusted) {
-                Reputation reputation = new Reputation();
-                reputation.setReputation(ReputationType.TRADING, 10);
-                villager.setReputation(ann.bukkit.getUniqueId(), reputation);
-            }
-        }));
     }
 
     private static ItemStack magnetic(Material material, int level) {

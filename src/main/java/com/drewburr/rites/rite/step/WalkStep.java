@@ -4,7 +4,6 @@ import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteSession;
 import org.bukkit.Location;
 import org.bukkit.Sound;
-import org.bukkit.entity.Player;
 
 /** The caller circles the altar sunwise, and the offerings are drawn in with every lap. */
 public final class WalkStep implements Step {
@@ -33,8 +32,8 @@ public final class WalkStep implements Step {
     }
 
     @Override
-    public String hint(RiteSession session, Player player) {
-        return player.equals(session.caller()) ? "Walk as the sun walks. " + completed + " of " + laps : "Hold your place.";
+    public String hint(RiteSession session) {
+        return "Walk as the sun walks. " + completed + " of " + laps;
     }
 
     @Override

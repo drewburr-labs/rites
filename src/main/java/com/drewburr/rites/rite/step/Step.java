@@ -1,6 +1,5 @@
 package com.drewburr.rites.rite.step;
 
-import com.drewburr.rites.rite.Bearer;
 import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Rite;
 import com.drewburr.rites.rite.RiteSession;
@@ -24,8 +23,8 @@ public interface Step {
 
     int seconds();
 
-    /** What this player is shown while the step lasts: a nudge, not an instruction. */
-    String hint(RiteSession session, Player player);
+    /** What the caller is shown while the step lasts: a nudge, not an instruction. */
+    String hint(RiteSession session);
 
     /** The plain instruction, for administrators. */
     String describe(Rite rite);
@@ -52,12 +51,8 @@ public interface Step {
         return Result.CONTINUE;
     }
 
-    default Result onPedestal(RiteSession session, Player player, Point point) {
+    /** The caller used a pedestal. */
+    default Result onPedestal(RiteSession session, Player caller, Point point) {
         return Result.CONTINUE;
-    }
-
-    /** A villager that wandered off has been fetched, and needs to be sent where it belongs. */
-    default void recall(RiteSession session, Bearer bearer) {
-        bearer.sendTo(bearer.point().standing(session.centre(), session.rite().altar().radius() - 1.0));
     }
 }

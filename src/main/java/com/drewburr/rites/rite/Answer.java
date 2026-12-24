@@ -1,21 +1,19 @@
 package com.drewburr.rites.rite;
 
-import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Item;
-import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
 
 /** What the world does when a rite ends, well or badly. */
 public enum Answer {
-    /** Lightning strikes the gear and draws in every loose item. Broken, it goes astray and finds somebody. */
+    /** Lightning strikes the gear and draws in every loose item. Broken, it goes astray and finds whoever called it. */
     LIGHTNING("The sky answers.") {
         @Override
         void build(Block centre, int ticks) {
@@ -35,15 +33,15 @@ public enum Answer {
         }
 
         @Override
-        void fail(RiteManager manager, Rite rite, Block centre, List<LivingEntity> circle) {
-            if (!circle.isEmpty()) {
-                manager.strike(circle.get(ThreadLocalRandom.current().nextInt(circle.size())).getLocation());
+        void fail(RiteManager manager, Rite rite, Block centre, Player caller) {
+            if (caller != null) {
+                manager.strike(caller.getLocation());
             }
             centre.getWorld().playSound(heart(centre), Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 0.7f);
         }
     },
 
-    /** Every candle lights again by itself. Broken, they all go out and take everyone's sight with them. */
+    /** Every candle lights again by itself. Broken, they all go out and take the caller's sight with them. */
     CANDLES("The dark looks back, and you see it.") {
         @Override
         void build(Block centre, int ticks) {
@@ -67,10 +65,10 @@ public enum Answer {
         }
 
         @Override
-        void fail(RiteManager manager, Rite rite, Block centre, List<LivingEntity> circle) {
+        void fail(RiteManager manager, Rite rite, Block centre, Player caller) {
             Candles.setAll(centre, rite.altar().radius(), false);
-            for (LivingEntity entity : circle) {
-                entity.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 400, 0));
+            if (caller != null) {
+                caller.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 400, 0));
             }
             centre.getWorld().playSound(heart(centre), Sound.BLOCK_CANDLE_EXTINGUISH, 1.5f, 0.6f);
             centre.getWorld().playSound(heart(centre), Sound.ENTITY_WARDEN_NEARBY_CLOSEST, 1.5f, 0.7f);
@@ -96,6 +94,6 @@ public enum Answer {
 
     abstract void succeed(Rite rite, Block centre);
 
-    /** Takes everyone still near the circle, villagers included. */
-    abstract void fail(RiteManager manager, Rite rite, Block centre, List<LivingEntity> circle);
+    /** @param caller null if they are nowhere near */
+    abstract void fail(RiteManager manager, Rite rite, Block centre, Player caller);
 }

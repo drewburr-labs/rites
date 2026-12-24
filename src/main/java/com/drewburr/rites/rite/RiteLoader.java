@@ -21,12 +21,9 @@ import java.util.Set;
 import java.util.function.Supplier;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.block.data.Lightable;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Villager;
 import org.slf4j.Logger;
 
 /** Reads rites from config.yml. A broken rite is reported and skipped, so it can't take the others down. */
@@ -93,8 +90,7 @@ public final class RiteLoader {
                 config.getStringList("conditions.begin").stream().map(Condition::parse).toList(),
                 config.getStringList("conditions.throughout").stream().map(Condition::parse).toList(),
                 offerings, List.copyOf(steps), answer,
-                new Rite.Failure(config.getBoolean("failure.destroys-pedestal", true),
-                        config.getDouble("failure.nitwit-wander-chance", 0.2)));
+                new Rite.Failure(config.getBoolean("failure.destroys-pedestal", true)));
     }
 
     private static Answer answer(String name) {
@@ -149,15 +145,7 @@ public final class RiteLoader {
         if (item == null || !item.isItem() || item.isAir() || amount < 1) {
             throw new IllegalArgumentException("bad offering at " + config.getCurrentPath());
         }
-        Set<Villager.Profession> professions = new HashSet<>();
-        for (String name : config.getStringList("villagers")) {
-            Villager.Profession profession = Registry.VILLAGER_PROFESSION.get(NamespacedKey.minecraft(name));
-            if (profession == null) {
-                throw new IllegalArgumentException("unknown villager profession: " + name);
-            }
-            professions.add(profession);
-        }
-        return new Offering(item, amount, professions);
+        return new Offering(item, amount);
     }
 
     private static Enchantment enchantment(String name) {

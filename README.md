@@ -2,7 +2,7 @@
 
 A Paper plugin that adds enchantments you earn by performing a ritual. There is no recipe: the ritual is the crafting.
 
-Each rite is a sequence of acts that resembles what it grants. It takes place at an altar you build, needs conditions you can't buy, and burns your offerings if you get it wrong. One player can perform any rite, and others can take part.
+Each rite is a sequence of acts that resembles what it grants. It takes place at an altar you build, needs conditions you can't buy, and burns your offerings if you get it wrong. One player can perform any rite, and in The Tithe and The Return others can help.
 
 Works on Paper 26.3 and 26.4 with unmodified clients.
 
@@ -41,7 +41,7 @@ The page becomes the book. A mistake, taking too long or walking away costs the 
 
 ## Beginning a rite
 
-Right-click the centre of the altar with the book of that rite. It isn't used up, and players can copy it. Everyone else can take part without one. A deep toll tells everyone nearby that a rite has begun.
+Right-click the centre of the altar with the book of that rite. It isn't used up, and players can copy it. Nobody else needs one. A deep toll tells everyone nearby that a rite has begun.
 
 If something is missing, the book lists all of it: blocks, offerings, and what the sky should look like. Nothing is taken until everything is right.
 
@@ -67,13 +67,13 @@ The rows of the floor, from north to south, are 5, 7, 9, 9, 9, 9, 9, 7 and 5 blo
 1. During a thunderstorm, lay a chestplate on the lodestone, then use the book on it.
 2. Give the offerings in order: 16 iron blocks to the north, 16 copper blocks to the east, 8 gold blocks to the south, 16 redstone blocks to the west.
 3. Walk three laps around the altar sunwise (north to east).
-4. Bow: sneak close to the lodestone and look down at it for 5 seconds. Helpers bow too. Once your head is lowered, looking up or away breaks the rite.
+4. Bow: sneak close to the lodestone and look down at it for 5 seconds. Once your head is lowered, looking up or away breaks the rite.
 
 Lightning strikes and the chestplate is bound. Take it back with an empty hand.
 
 If the lodestone won't take the chestplate, the message above your hotbar says which part of the altar is wrong.
 
-A wrong or late act breaks the rite, and so does leaving the circle or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits someone in the circle instead. The armor always survives. Items that are no part of the rite are refused and break nothing.
+A wrong or late act breaks the rite, and so does leaving the circle or the storm ending. The offerings burn, a pedestal shatters, and the lightning hits you instead. The armor always survives. Items that are no part of the rite are refused and break nothing.
 
 ## The Vigil
 
@@ -92,11 +92,11 @@ Grants **Night Sight**, permanent night vision while worn. It fits helmets and h
 2. Give the offerings in order: 16 golden apples to the north, 16 glow ink sacs to the east, 8 eyes of ender to the south, 16 glowstone to the west.
 3. Light the candles in the same order, with flint and steel or a fire charge.
 4. Keep watch. Each candle in turn burns for 40 seconds, then chimes and turns blue. Only then, put it out with a click.
-5. In the dark, sneak beside the altar and look down at the glass for 15 seconds. Light nearby or anyone standing up starts this again. Once your head has been lowered for a second, looking up, straight ahead or away from the glass breaks the rite.
+5. In the dark, sneak beside the altar and look down at the glass for 15 seconds. Light nearby or standing up starts this again. Once your head has been lowered for a second, looking up, straight ahead or away from the glass breaks the rite.
 
 The candles light themselves and the helmet is bound.
 
-If the rite breaks, or dawn comes first, the candles go out, one of them is destroyed, and everyone in the circle is blinded for 20 seconds.
+If the rite breaks, or dawn comes first, the candles go out, one of them is destroyed, and you are blinded for 20 seconds.
 
 ## The Tithe
 
@@ -157,23 +157,6 @@ You can grow the floor. Whatever dies beside a sculk catalyst turns the ground a
 5. Two spirits hunt you. Each piece you find wakes another and makes all of them faster, until they are quicker than you can sprint. When you are whole they wait around your body. Each touch throws you back, and the third is the last. Anyone else can see them and strike them down.
 
 If you are too late, taken, or leave the server, you really die at the altar and drop what you carry. The offerings are gone. The piece stays on the altar.
-
-## Helpers
-
-This is about The Calling and The Vigil.
-
-Whoever stands by a pedestal when it begins becomes its bearer. Players make the offering, and tend the candle, at their own point. The caller does the rest. Everyone has to step in to the altar at the end, and players bow.
-
-Villagers can stand in for players if the caller has traded with them and their profession suits the offering:
-
-| Point | The Calling | The Vigil |
-|---|---|---|
-| North | toolsmith, weaponsmith, armorer | farmer |
-| East | mason, armorer, toolsmith | fisherman |
-| South | cleric | cleric |
-| West | cleric, librarian | cleric, librarian |
-
-Nitwits will bear anything, but they wander off. Right-click one to fetch it back. If The Calling fails, the lightning may turn a villager into a witch.
 
 ## Installing
 

@@ -1,11 +1,8 @@
 package com.drewburr.rites.rite;
 
-import com.destroystokyo.paper.entity.villager.Reputation;
-import com.destroystokyo.paper.entity.villager.ReputationType;
 import com.drewburr.rites.show.Stage;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,16 +21,13 @@ import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Villager;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockIgniteEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -42,7 +36,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Finds altars in the world, opens rites on them, and passes players' actions to the rite they are in. */
 public final class RiteManager implements Listener {
-    private static final double POINT_REACH = 2.5;
     /** Says that the altar is fine and the world is not, without giving away what the rite waits for. */
     private static final String NOT_READY = "The ritual is not ready.";
     public static final String OTHER_BOOK = "This book belongs to another altar.";
@@ -96,11 +89,7 @@ public final class RiteManager implements Listener {
         return sessions.values().stream().anyMatch(session -> session.isOffered(display));
     }
 
-    boolean isHolding(Villager villager) {
-        return sessions.values().stream().anyMatch(session -> session.isHolding(villager));
-    }
-
-    /** A real strike that hurts and can turn villagers into witches, but never starts a fire. */
+    /** A real strike that hurts, but never starts a fire. */
     void strike(Location location) {
         UUID id = location.getWorld().strikeLightning(location).getUniqueId();
         strikes.add(id);
@@ -262,18 +251,6 @@ public final class RiteManager implements Listener {
         bookClicks.remove(event.getPlayer().getUniqueId());
     }
 
-    @EventHandler(ignoreCancelled = true)
-    public void onInteractVillager(PlayerInteractEntityEvent event) {
-        if (event.getRightClicked() instanceof Villager villager) {
-            for (RiteSession session : sessions.values()) {
-                if (event.getHand() == EquipmentSlot.HAND && !session.isOver() && session.onVillager(event.getPlayer(), villager)) {
-                    event.setCancelled(true);
-                    return;
-                }
-            }
-        }
-    }
-
     /** Begins a rite for someone who uses its book, or tells them everything that is missing. */
     private void begin(Rite rite, Player caller, Block centre) {
         String heart = RiteBook.name(rite.altar().centre());
@@ -309,50 +286,9 @@ public final class RiteManager implements Listener {
     }
 
     private void open(Rite rite, Block centre, Player caller, List<ItemDisplay> gear) {
-        Map<Point, Bearer> bearers = findBearers(rite, centre, caller);
-        RiteSession session = new RiteSession(this, rite, centre, caller, bearers, gear);
+        RiteSession session = new RiteSession(this, rite, centre, caller, gear);
         sessions.put(centre, session);
         session.open();
-    }
-
-    /** Whoever stands by a pedestal when it begins bears that point. Players come before villagers. */
-    private Map<Point, Bearer> findBearers(Rite rite, Block centre, Player caller) {
-        Map<Point, Bearer> bearers = new EnumMap<>(Point.class);
-        Set<LivingEntity> taken = new HashSet<>();
-        for (Point point : Point.values()) {
-            Location place = point.standing(centre, rite.altar().radius());
-            LivingEntity closest = null;
-            for (LivingEntity candidate : centre.getWorld().getNearbyEntitiesByType(LivingEntity.class, place, POINT_REACH)) {
-                boolean willing = switch (candidate) {
-                    case Player player -> !player.equals(caller) && player.getGameMode() != GameMode.SPECTATOR;
-                    case Villager villager -> villager.isAdult() && !isHolding(villager) && trusts(villager, caller)
-                            && rite.offerings().get(point).canBeBorneBy(villager);
-                    default -> false;
-                };
-                if (willing && !taken.contains(candidate) && isBetter(candidate, closest, place)) {
-                    closest = candidate;
-                }
-            }
-            if (closest != null) {
-                taken.add(closest);
-                bearers.put(point, new Bearer(point, closest));
-            }
-        }
-        return bearers;
-    }
-
-    private static boolean isBetter(LivingEntity candidate, LivingEntity current, Location place) {
-        if (current == null || (candidate instanceof Player) != (current instanceof Player)) {
-            return current == null || candidate instanceof Player;
-        }
-        return candidate.getLocation().distanceSquared(place) < current.getLocation().distanceSquared(place);
-    }
-
-    /** Villagers follow people they have traded with, or whom they owe a cure. */
-    private static boolean trusts(Villager villager, Player player) {
-        Reputation reputation = villager.getReputation(player.getUniqueId());
-        return reputation != null && (reputation.getReputation(ReputationType.TRADING) > 0
-                || reputation.getReputation(ReputationType.MAJOR_POSITIVE) > 0);
     }
 
     /** Whether this click is only a repeat of the last one, from a button that is still down. */

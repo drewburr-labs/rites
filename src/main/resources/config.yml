@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 12
+config-version: 13
 
 # How much there is to see of a rite: "full", "low" for fewer runes and no lights in the sky, or "off".
 # It changes nothing about how a rite goes.
@@ -47,16 +47,15 @@ rites:
       throughout: [thunderstorm, open-sky]
 
     # Given in this order: north, east, south, west.
-    # "villagers" lists the professions that may bear the offering. Nitwits may bear any.
     offerings:
-      north: { item: iron_block, amount: 16, villagers: [toolsmith, weaponsmith, armorer] }
-      east: { item: copper_block, amount: 16, villagers: [mason, armorer, toolsmith] }
-      south: { item: gold_block, amount: 8, villagers: [cleric] }
-      west: { item: redstone_block, amount: 16, villagers: [cleric, librarian] }
+      north: { item: iron_block, amount: 16 }
+      east: { item: copper_block, amount: 16 }
+      south: { item: gold_block, amount: 8 }
+      west: { item: redstone_block, amount: 16 }
 
     # The acts between using the book and the answer, in order.
     # "seconds" is the time allowed. For "offer" it applies to each offering.
-    # "hold" is how long everyone must sneak and look down at the centre. "darkness" is 0, as light doesn't matter here.
+    # "hold" is how long the caller must sneak and look down at the centre. "darkness" is 0, as light doesn't matter here.
     steps:
       - { act: offer, seconds: 30 }
       - { act: walk, laps: 3, seconds: 60 }
@@ -68,8 +67,6 @@ rites:
     # What happens when a rite is broken. The offerings always burn, and the gear survives.
     failure:
       destroys-pedestal: true
-      # Chance that a nitwit wanders off after each act.
-      nitwit-wander-chance: 0.2
 
   # Learn to see by going without. Enchants helmets with Night Sight.
   vigil:
@@ -106,13 +103,13 @@ rites:
 
     # Things of light and sight, given up with each flame.
     offerings:
-      north: { item: golden_apple, amount: 16, villagers: [farmer] }
-      east: { item: glow_ink_sac, amount: 16, villagers: [fisherman] }
-      south: { item: ender_eye, amount: 8, villagers: [cleric] }
-      west: { item: glowstone, amount: 16, villagers: [cleric, librarian] }
+      north: { item: golden_apple, amount: 16 }
+      east: { item: glow_ink_sac, amount: 16 }
+      south: { item: ender_eye, amount: 8 }
+      west: { item: glowstone, amount: 16 }
 
     # "watch" is how long each candle burns before it may be put out. "seconds" starts after that.
-    # "hold" is how long everyone must sneak, with no light within "darkness" blocks.
+    # "hold" is how long the caller must sneak, with no light within "darkness" blocks.
     steps:
       - { act: offer, seconds: 30 }
       - { act: kindle, seconds: 30 }
@@ -123,7 +120,6 @@ rites:
 
     failure:
       destroys-pedestal: true
-      nitwit-wander-chance: 0.2
 
 # Bleed your heart dry to make it grow. Gives everyone in the diamond more hearts, for good.
 # Remove this section to switch it off.
