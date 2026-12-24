@@ -14,7 +14,9 @@ final class Spirit {
     private static final double TURN = 0.09;
 
     private final Vex vex;
-    private final double speed;
+    private double speed;
+    /** How close a soul has to come before it stops waiting. 0 if it doesn't wait. */
+    private double waiting;
     private Vector course = new Vector();
 
     /** @param speed blocks each time it moves */
@@ -43,6 +45,12 @@ final class Spirit {
     boolean hunt(Player soul) {
         Vector wanted = middle(soul).subtract(middle(vex));
         double distance = wanted.length();
+        if (waiting > 0) {
+            if (distance > waiting) {
+                return false;
+            }
+            waiting = 0;
+        }
         if (distance > 0.01) {
             wanted.multiply(speed / distance);
         }
@@ -61,6 +69,16 @@ final class Spirit {
     void move(Location place) {
         course = new Vector();
         vex.teleport(place);
+    }
+
+    void hasten(double speed) {
+        this.speed = speed;
+    }
+
+    /** Stays in a place until a soul comes this close. */
+    void lurk(Location place, double distance) {
+        move(place);
+        waiting = distance;
     }
 
     void remove() {

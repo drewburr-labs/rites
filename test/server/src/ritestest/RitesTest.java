@@ -458,7 +458,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(2)), List.of("more hearts", "Crying Obsidian", "Red Nether Bricks", "7: 112, 2, 1",
                 "16: 544, 8, 10", "night", "armor", "4-10 Ghast Tear", "1 Heart Of The Sea", "Use 1 Totem Of Undying on the Crying Obsidian", "Cauldron", "use this book on the Crying Obsidian"));
         checkBook(sync(() -> ann.bukkit.getInventory().getItem(3)), List.of("Soulbound", "Sculk Catalyst", "Soul Lantern", "68 Sculk", "full moon", "1 Name Tag", "16 Ender Pearl",
-                "50 blocks", "60 seconds", "5 spirits"));
+                "45 blocks", "90 seconds", "2 spirits"));
     }
 
     private void checkBook(ItemStack book, List<String> mentions) {
@@ -1769,7 +1769,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             rites.reload();
             check(rites.rites().keySet().equals(java.util.Set.of("calling", "vigil")), "should gain the vigil, has " + rites.rites().keySet());
             String saved = Files.readString(rites.getDataPath().resolve("config.yml"));
-            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 11") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
+            check(saved.contains("speed: 0.7") && saved.contains("rites:night_sight") && saved.contains("config-version: 12") && saved.contains("wither_skeleton_skull") && !saved.contains("capacity"), "should be saved with the owner's settings");
             check(rites.rites().get("vigil").steps().size() == 4, "the vigil should be whole");
             check(rites.guides().containsKey("tithe"), "should gain the tithe");
             check("full".equals(rites.getConfig().getString("effects")) && saved.contains("effects: full"), "should gain the effects");
@@ -1818,6 +1818,19 @@ public final class RitesTest extends JavaPlugin implements Listener {
             check(rites.getConfig().getMapList("rites.vigil.steps").stream().map(step -> step.get("act")).toList().equals(List.of("offer", "kindle", "watch", "bow")), "so should the vigil");
             check(rites.rites().get("calling").steps().size() == 3 && !rites.getConfig().contains("tithe.seconds.close", true), "and nothing should wait for a bell");
             check("totem_of_undying".equals(rites.getConfig().getString("tithe.offerings.centre.item")) && "heart_of_the_sea".equals(rites.getConfig().getString("tithe.offerings.north.item")), "the totem should move to the middle");
+            // As the return was in 0.11.0
+            rites.getConfig().set("config-version", 11);
+            rites.getConfig().set("return.distance", 50);
+            rites.getConfig().set("return.seconds", 75);
+            rites.getConfig().set("return.spirits", null);
+            rites.getConfig().set("return.spirits.count", 5);
+            rites.getConfig().set("return.spirits.speed", 4.5);
+            rites.getConfig().set("return.spirits.touches", 4);
+            rites.saveConfig();
+            rites.reload();
+            var soul = rites.returns().rite();
+            check(soul.distance() == 45 && soul.seconds() == 75 && soul.spirits().first() == 2 && soul.spirits().touches() == 4, "the return should change, but not what the owner chose: " + soul);
+            check(!rites.getConfig().contains("return.spirits.count", true), "and lose what it no longer needs");
             rites.getConfig().set("rites.vigil", null);
             rites.saveConfig();
             rites.reload();
@@ -3157,6 +3170,30 @@ public final class RitesTest extends JavaPlugin implements Listener {
         return List.copyOf(world.getEntitiesByClass(org.bukkit.entity.Vex.class));
     }
 
+    private long shards() throws Exception {
+        return sync(() -> world.getEntitiesByClass(ItemDisplay.class).stream().filter(Entity::isGlowing).count());
+    }
+
+    /** Follows the thread to the next place. */
+    private void follow() throws Exception {
+        sync(() -> {
+            ann.walkTo(rites.returns().session(centre).goal());
+            return null;
+        });
+        pause(4);
+    }
+
+    /** All the way home, with nothing in the way. */
+    private void goHome() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            sync(() -> {
+                hungry().forEach(Entity::remove);
+                return null;
+            });
+            follow();
+        }
+    }
+
     private void returned() throws Exception {
         pause(6);
         check(soul() == null && bodies() == 0 && sync(this::hungry).isEmpty(), "nothing of it should be left");
@@ -3168,15 +3205,37 @@ public final class RitesTest extends JavaPlugin implements Listener {
         dieHere();
         Location home = soul().home();
         double far = sync(() -> ann.bukkit.getLocation().distance(home));
-        check(far > 45 && far < 60, "her soul should be 50 blocks away, is " + far);
-        check(bodies() == 1 && sync(this::hungry).size() == 5, "her body should stay, and five should hunt her");
+        check(far > 30 && far < 60, "her soul should be far away, is " + far);
+        check(bodies() == 1 && sync(this::hungry).size() == 2 && shards() == 4, "her body should stay, two should hunt her, and four pieces lie about");
         pause(4);
         check(sync(() -> ann.bukkit.hasPotionEffect(PotionEffectType.DARKNESS)), "it should be dark");
         sync(() -> {
             ann.walkTo(home);
             return null;
         });
+        pause(4);
+        check(soul() != null && soul().isSoul(), "a soul in pieces can't go home");
+        List<Location> places = new ArrayList<>();
+        for (int i = 1; i <= 4; i++) {
+            Location next = sync(() -> rites.returns().session(centre).goal());
+            places.add(next);
+            follow();
+            check(soul().found() == i && shards() == 4 - i, "she should have " + i + " pieces, has " + soul().found());
+            check(sync(this::hungry).size() == 2 + i, "each should wake another, there are " + sync(this::hungry).size());
+        }
+        for (Point point : Point.values()) {
+            Location there = point.from(centre, 45).getLocation();
+            check(places.stream().filter(place -> Math.hypot(place.getX() - there.getX(), place.getZ() - there.getZ()) < 3).count() == 1, "one piece should lie to the " + point.label());
+        }
+        check(sync(() -> hungry().stream().allMatch(vex -> vex.getLocation().distance(home) < 9)), "they should wait for her at her body");
+        check(sync(() -> rites.returns().session(centre).goal().equals(home)), "the thread should lead home");
+        follow();
         returned();
+        check(shards() == 0, "no piece should be left");
+        pause(10);
+        // Some client mods only notice that it is light again when night vision changes.
+        check(sync(ann::sight).equals(List.of("+darkness", "-darkness", "+night_vision", "-night_vision")), "she should see again, was told " + sync(ann::sight));
+        check(!sync(() -> ann.bukkit.hasPotionEffect(PotionEffectType.NIGHT_VISION)), "but not better than before");
         check(!sync(() -> ann.bukkit.isDead()), "she should live");
         hand(ann, null);
         pause(10);
@@ -3224,7 +3283,9 @@ public final class RitesTest extends JavaPlugin implements Listener {
     }
 
     private void returnSoul() throws Exception {
+        sync(() -> ann.bukkit.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 3600, 0)));
         dieHere();
+        pause(4);
         Location home = soul().home();
         FakePlayer ben = join("Ben");
         sync(() -> {
@@ -3252,10 +3313,13 @@ public final class RitesTest extends JavaPlugin implements Listener {
             // What dies beside the altar feeds it, but not now.
             org.bukkit.entity.Zombie zombie = world.spawn(at(1, 2), org.bukkit.entity.Zombie.class);
             zombie.damage(1000, ben.bukkit);
-            ann.walkTo(home);
             return null;
         });
+        goHome();
         returned();
+        pause(10);
+        check(sync(() -> ann.bukkit.getPotionEffect(PotionEffectType.NIGHT_VISION).getDuration()) > 1000, "her potion should be back");
+        check(sync(ann::sight).equals(List.of("+night_vision", "+darkness", "-darkness", "-night_vision", "+night_vision")), "she should see again, was told " + sync(ann::sight));
         check(sync(() -> rites.returns().rite().altar().isComplete(centre)), "the altar should be whole");
     }
 
@@ -3265,12 +3329,14 @@ public final class RitesTest extends JavaPlugin implements Listener {
         check(sync(() -> ann.bukkit.getLocation().distance(centre.getLocation())) < 5, "at the altar");
         told(ann, how);
         check(displays() == 1, "only the sword should be left, got " + displays());
-        check(sync(() -> world.getEntitiesByClass(ItemDisplay.class).iterator().next().getItemStack().getEnchantments().isEmpty()), "and not be bound");
+        check(sync(() -> world.getEntitiesByClass(ItemDisplay.class).stream().allMatch(item -> item.getItemStack().getEnchantments().isEmpty())), "and not be bound");
         returned();
-        sync(() -> {
+        check(sync(() -> {
             ann.bukkit.spigot().respawn();
-            return null;
-        });
+            return Bukkit.getPlayer("Ann").hasPotionEffect(PotionEffectType.NIGHT_VISION);
+        }), "her new eyes should be woken too");
+        pause(10);
+        check(!sync(() -> Bukkit.getPlayer("Ann").hasPotionEffect(PotionEffectType.NIGHT_VISION)), "for a moment only");
         annComesBack();
     }
 
@@ -3278,7 +3344,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         dieHere();
         Location home = soul().home();
         // She stands where she lands, so they get her every time.
-        await(1100, () -> ann.bukkit.isDead());
+        await(1750, () -> ann.bukkit.isDead());
         check(sync(ann::lately).stream().anyMatch(said -> said.startsWith("It had you. One more")), "she should be warned, was told " + sync(ann::lately));
         check(home != null, "she should have had a body");
         died("Ann was taken.");
@@ -3290,7 +3356,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
             hungry().forEach(Entity::remove);
             return null;
         });
-        pause(1100);
+        pause(1700);
         check(soul().isSoul(), "there should still be time");
         pause(130);
         died("Ann could not find the way back.");
@@ -3299,7 +3365,6 @@ public final class RitesTest extends JavaPlugin implements Listener {
     private void returnHelp() throws Exception {
         dieHere();
         FakePlayer ben = join("Ben");
-        Location home = soul().home();
         sync(() -> {
             for (org.bukkit.entity.Vex vex : hungry()) {
                 vex.damage(1000);
@@ -3312,10 +3377,7 @@ public final class RitesTest extends JavaPlugin implements Listener {
         pause(30);
         check(sync(this::hungry).isEmpty() && soul().isSoul(), "Ben should clear the way");
         check(sync(() -> world.getEntitiesByClass(Item.class).isEmpty()), "and find nothing on them");
-        sync(() -> {
-            ann.walkTo(home);
-            return null;
-        });
+        goHome();
         returned();
     }
 
@@ -3624,7 +3686,8 @@ public final class RitesTest extends JavaPlugin implements Listener {
     }
 
     private int displays() throws Exception {
-        return sync(() -> world.getEntitiesByClass(ItemDisplay.class).size());
+        // Pieces of a soul glow, and lie on no altar.
+        return sync(() -> (int) world.getEntitiesByClass(ItemDisplay.class).stream().filter(display -> !display.isGlowing()).count());
     }
 
     private List<ItemStack> gear() throws Exception {

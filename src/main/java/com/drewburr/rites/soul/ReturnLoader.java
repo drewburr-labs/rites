@@ -49,17 +49,18 @@ public final class ReturnLoader {
             offerings.put(point, new Return.Gift(item, amount));
         }
         int bow = number(config, "bow.hold", 5, 1, 120);
-        double speed = config.getDouble("spirits.speed", 4.5);
-        if (speed < 0 || speed > 20) {
-            throw new IllegalArgumentException("spirits.speed must be from 0 to 20");
+        double slowest = config.getDouble("spirits.slowest", 4);
+        double fastest = config.getDouble("spirits.fastest", 6.2);
+        if (slowest < 0 || fastest < slowest || fastest > 20) {
+            throw new IllegalArgumentException("spirits.slowest and spirits.fastest must be from 0 to 20, in that order");
         }
         return new Return(config.getString("name", "The Return"),
                 new AltarShape(block(config.getString("altar.centre", "")), pedestals, block(config.getString("altar.base", "")),
                         number(config, "altar.radius", 4, 3, 12)),
                 config.getStringList("conditions").stream().map(Condition::parse).toList(), offerings,
                 bow, number(config, "bow.seconds", 30, bow + 1, 600),
-                number(config, "distance", 50, 15, 120), number(config, "seconds", 60, 5, 600),
-                new Return.Spirits(number(config, "spirits.count", 5, 0, 30), speed, number(config, "spirits.touches", 3, 1, 20)));
+                number(config, "distance", 45, 20, 120), number(config, "seconds", 90, 5, 600),
+                new Return.Spirits(number(config, "spirits.first", 2, 0, 30), slowest, fastest, number(config, "spirits.touches", 3, 1, 20)));
     }
 
     private static int number(ConfigurationSection config, String key, int fallback, int least, int most) {

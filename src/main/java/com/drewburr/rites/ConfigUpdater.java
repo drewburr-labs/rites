@@ -11,7 +11,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 /** Brings rites from newer versions of the plugin into a config.yml written by an older one. */
 final class ConfigUpdater {
     private static final String VERSION = "config-version";
-    private static final int LATEST = 11;
+    private static final int LATEST = 12;
 
     private ConfigUpdater() {}
 
@@ -44,6 +44,9 @@ final class ConfigUpdater {
                 copy(defaults, config, "pages.return");
             }
         }
+        if (version == 11) {
+            breakSoul(config, defaults);
+        }
         if (!config.contains("effects", true)) {
             config.set("effects", defaults.getString("effects"));
             config.setComments("effects", defaults.getComments("effects"));
@@ -51,6 +54,27 @@ final class ConfigUpdater {
         config.set(VERSION, LATEST);
         config.setComments(VERSION, defaults.getComments(VERSION));
         return true;
+    }
+
+    /** The way back used to be one short dash. How far and how long are only changed if the owner hasn't. */
+    private static void breakSoul(FileConfiguration config, Configuration defaults) {
+        if (!config.contains("return", true)) {
+            return;
+        }
+        if (config.getInt("return.distance") == 50) {
+            config.set("return.distance", 45);
+        }
+        if (config.getInt("return.seconds") == 60) {
+            config.set("return.seconds", 90);
+        }
+        config.set("return.spirits.count", null);
+        config.set("return.spirits.speed", null);
+        for (String key : List.of("first", "slowest", "fastest")) {
+            config.set("return.spirits." + key, defaults.get("return.spirits." + key));
+        }
+        for (String path : List.of("return.distance", "return.spirits")) {
+            config.setComments(path, defaults.getComments(path));
+        }
     }
 
     /** The totem used to lie on the north cauldron. Whatever the owner chose instead is left alone. */

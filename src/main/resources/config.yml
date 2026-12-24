@@ -1,7 +1,7 @@
 # Run /rites reload after editing. Any rite in progress ends and its offerings drop.
 
 # Used to add new rites when the plugin is updated. Leave it as it is.
-config-version: 11
+config-version: 12
 
 # How much there is to see of a rite: "full", "low" for fewer runes and no lights in the sky, or "off".
 # It changes nothing about how a rite goes.
@@ -233,12 +233,14 @@ return:
   # "hold" is how long the caller must bow until their heart stops, and "seconds" the time allowed for it.
   bow: { hold: 5, seconds: 30 }
 
-  # How far away the soul is cast, in blocks, and how many seconds it has to get back to its body.
-  distance: 50
-  seconds: 60
+  # The soul breaks into four pieces. How far away they lie, in blocks, one in each direction, and how many seconds the
+  # caller has to gather them all and get back to their body.
+  distance: 45
+  seconds: 90
 
-  # What hunts the soul. "speed" is in blocks each second, and sprinting is 5.6. "touches" is how many mean death.
-  spirits: { count: 5, speed: 4.5, touches: 3 }
+  # What hunts the soul. There are "first" of them to begin with, and each piece wakes another. They go from "slowest" to
+  # "fastest" as pieces are found, in blocks each second. Sprinting is 5.6. "touches" is how many mean death.
+  spirits: { first: 2, slowest: 4.0, fastest: 6.2, touches: 3 }
 
 # Torn pages, one for each rite, hidden in chests nobody has opened yet. A page only hints at what its rite gives, and
 # explains how to turn it into the book that says it all. Remove a page, or this whole section, to stop hiding it.

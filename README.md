@@ -152,9 +152,9 @@ You can grow the floor. Whatever dies beside a sculk catalyst turns the ground a
 
 1. On the night of a full moon, lay the piece on the catalyst and the offerings on the lanterns: 1 name tag to the north, 8 leads to the east, 16 ender pearls to the south, 1 netherite ingot to the west. An empty hand takes them back.
 2. Use the book on the catalyst.
-3. Bow: sneak close to it and look down at it for 5 seconds. Then you die. Your body stays, and your soul is cast 50 blocks away.
-4. Follow the thread of light and touch your body within 60 seconds. As a soul you can't fight or use anything, and nothing but the spirits can touch you.
-5. Five spirits hunt you. Each touch throws you back, and the third is the last. Anyone else can see them and strike them down.
+3. Bow: sneak close to it and look down at it for 5 seconds. Then you die. Your body stays, and your soul breaks into four pieces.
+4. The pieces lie 45 blocks from the altar, one in each direction, and you wake up near one of them. A thread of light leads to the nearest. Once you have all four it leads home. Touch your body within 90 seconds. As a soul you can't fight or use anything, and nothing but the spirits can touch you.
+5. Two spirits hunt you. Each piece you find wakes another and makes all of them faster, until they are quicker than you can sprint. When you are whole they wait around your body. Each touch throws you back, and the third is the last. Anyone else can see them and strike them down.
 
 If you are too late, taken, or leave the server, you really die at the altar and drop what you carry. The offerings are gone. The piece stays on the altar.
 

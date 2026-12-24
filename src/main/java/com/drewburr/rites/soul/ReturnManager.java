@@ -1,5 +1,6 @@
 package com.drewburr.rites.soul;
 
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import com.drewburr.rites.enchant.Soulbound;
 import com.drewburr.rites.rite.Checklist;
 import com.drewburr.rites.rite.Point;
@@ -54,12 +55,15 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 /** Finds the altars of the return, opens it on them, and keeps souls from doing what only the living can. */
 public final class ReturnManager implements Listener {
     private static final int HELD_CLICK_TICKS = 8;
     /** How far from an altar its heart would still feed on a death. */
     private static final double BLOOM_REACH = 16;
+    private static final int LIGHTEN_TICKS = 5;
 
     private record Click(Block block, int tick) {}
 
@@ -71,6 +75,8 @@ public final class ReturnManager implements Listener {
     /** Whoever the rite itself is moving at this moment. */
     private final Set<UUID> moving = new HashSet<>();
     private final Map<UUID, String> epitaphs = new HashMap<>();
+    /** Whoever died while it was dark around them. */
+    private final Set<UUID> dimmed = new HashSet<>();
     private Return rite;
 
     public ReturnManager(JavaPlugin plugin, Relics relics, Stage stage) {
@@ -125,6 +131,42 @@ public final class ReturnManager implements Listener {
         epitaphs.put(player.getUniqueId(), epitaph);
         player.setHealth(0);
         epitaphs.remove(player.getUniqueId());
+    }
+
+    /**
+     * Makes sure that a player sees normally after the darkness is gone. Some client mods, such as BadOptimizations 3.0.2,
+     * miss the end of it and keep the world dark until something else changes the light, which can take all night.
+     * They do notice night vision, so switch that on for a moment, or off if they have it.
+     */
+    void lighten(Player player) {
+        if (!plugin.isEnabled() || !player.isOnline()) {
+            return;
+        }
+        if (player.isDead()) {
+            dimmed.add(player.getUniqueId());
+            return;
+        }
+        PotionEffect had = player.getPotionEffect(PotionEffectType.NIGHT_VISION);
+        if (had == null) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, LIGHTEN_TICKS * 2, 0, true, false, false));
+        } else {
+            player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+        }
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            PotionEffect now = player.getPotionEffect(PotionEffectType.NIGHT_VISION);
+            if (had == null && now != null && !now.isInfinite() && now.getDuration() <= LIGHTEN_TICKS * 2) {
+                player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+            } else if (had != null && now == null && player.isOnline()) {
+                player.addPotionEffect(had);
+            }
+        }, LIGHTEN_TICKS);
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerPostRespawnEvent event) {
+        if (dimmed.remove(event.getPlayer().getUniqueId())) {
+            lighten(event.getPlayer());
+        }
     }
 
     private ReturnSession soul(Entity entity) {
@@ -284,8 +326,8 @@ public final class ReturnManager implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE) {
             problems.add("Nobody dies in creative mode.");
         }
-        if (problems.isEmpty() && Landing.around(centre.getLocation().add(0.5, 0, 0.5), rite.distance()) == null) {
-            problems.add("There is nowhere around here for a soul to go.");
+        if (problems.isEmpty() && Landing.each(centre, rite.distance()) == null) {
+            problems.add("There is no ground for a soul in one of the four directions, " + rite.distance() + " blocks away.");
         }
         if (!problems.isEmpty()) {
             Checklist.tell(player, rite.name(), problems);

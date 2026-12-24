@@ -1,23 +1,30 @@
 package com.drewburr.rites.soul;
 
 import com.drewburr.rites.enchant.Soulbound;
+import com.drewburr.rites.rite.Point;
 import com.drewburr.rites.rite.Toll;
 import com.drewburr.rites.rite.step.BowStep;
 import com.drewburr.rites.show.Show;
 import com.drewburr.rites.show.Style;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Color;
 import org.bukkit.EntityEffect;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mannequin;
@@ -37,6 +44,11 @@ public final class ReturnSession {
     /** How far a touch throws a soul, and for how long it can't be touched again. */
     private static final double THROW = 15;
     private static final int GRACE = 40;
+    private static final double PIECE_REACH = 1.9;
+    /** Once the soul is whole they wait around the body, and rush out at whoever comes this close. */
+    private static final double AMBUSH = 20;
+    private static final String[] MEMORIES = {"You remember your name.", "You remember what held you.", "You remember the way.",
+            "You are whole. Go home."};
 
     private enum Phase { BOW, SOUL }
 
@@ -49,6 +61,8 @@ public final class ReturnSession {
     private final BossBar bar;
     private final Show show;
     private final List<Spirit> spirits = new ArrayList<>();
+    /** Those of the soul that are still out there. */
+    private final Map<Point, ItemDisplay> pieces = new EnumMap<>(Point.class);
 
     private Phase phase = Phase.BOW;
     private int ticks;
@@ -97,6 +111,17 @@ public final class ReturnSession {
     /** Where the soul has to go. */
     public Location home() {
         return home;
+    }
+
+    /** Where the thread leads: to the nearest piece of the soul, or home if there are none left. */
+    public Location goal() {
+        Location soul = caller.getLocation();
+        return pieces.values().stream().map(Entity::getLocation).min(Comparator.comparingDouble(place -> across(soul, place))).orElse(home);
+    }
+
+    /** How many pieces the soul has found. */
+    public int found() {
+        return Point.values().length - pieces.size();
     }
 
     boolean isSpirit(Entity entity) {
@@ -148,8 +173,8 @@ public final class ReturnSession {
     }
 
     private void die() {
-        Location landing = Landing.around(centre.getLocation().add(0.5, 0, 0.5), rite.distance());
-        if (landing == null) {
+        Map<Point, Location> places = Landing.each(centre, rite.distance());
+        if (places == null) {
             fail("There is nowhere for a soul to go.", false);
             return;
         }
@@ -163,11 +188,58 @@ public final class ReturnSession {
         caller.leaveVehicle();
         caller.setGliding(false);
         caller.setFireTicks(0);
-        cast(landing);
-        for (int i = 0; i < rite.spirits().count(); i++) {
-            spirits.add(new Spirit(between(0.3 + 0.55 * i / Math.max(1, rite.spirits().count())), rite.spirits().speed() * PERIOD / 20));
+        places.forEach((point, place) -> pieces.put(point, scatter(place, rite.offerings().get(point).item())));
+        // Beside any of them, but not on it
+        Location start = places.get(Point.values()[ThreadLocalRandom.current().nextInt(Point.values().length)]);
+        Location beside = Landing.around(start, 6);
+        cast(beside == null ? start : beside);
+        for (int i = 0; i < rite.spirits().first(); i++) {
+            wake(between(home, 0.3 + 0.3 * i));
         }
-        say("Your heart has stopped. Follow the thread back to your body.", NamedTextColor.DARK_AQUA);
+        say("Your heart has stopped, and your soul is in pieces. Find all four, then your body.", NamedTextColor.DARK_AQUA);
+    }
+
+    /** A piece of the soul, in the shape of what was given for it. */
+    private ItemDisplay scatter(Location place, Material shape) {
+        return place.getWorld().spawn(place.clone().add(0, 1.2, 0), ItemDisplay.class, display -> {
+            display.setPersistent(false);
+            display.setItemStack(new ItemStack(shape));
+            display.setBillboard(Display.Billboard.VERTICAL);
+            display.setBrightness(new Display.Brightness(15, 15));
+            // The outline shows even through the dark.
+            display.setGlowing(true);
+            display.setGlowColorOverride(Color.fromRGB(0x1FC8C0));
+            display.setViewRange(8);
+        });
+    }
+
+    private void wake(Location place) {
+        spirits.add(new Spirit(place, rite.spirits().speed(found()) * PERIOD / 20));
+    }
+
+    /** Takes a piece of the soul back, if there is one here. */
+    private void gather(Location place) {
+        for (Map.Entry<Point, ItemDisplay> piece : pieces.entrySet()) {
+            Location there = piece.getValue().getLocation();
+            if (across(place, there) > PIECE_REACH || Math.abs(place.getY() - there.getY()) > 5) {
+                continue;
+            }
+            piece.getValue().remove();
+            pieces.remove(piece.getKey());
+            there.getWorld().spawnParticle(Particle.SCULK_SOUL, there, 40, 0.3, 0.3, 0.3, 0.1);
+            there.getWorld().playSound(there, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 2, 0.7f + 0.2f * found());
+            say(MEMORIES[found() - 1], NamedTextColor.DARK_AQUA);
+            wake(between(goal(), 0.5));
+            spirits.forEach(spirit -> spirit.hasten(rite.spirits().speed(found()) * PERIOD / 20));
+            if (pieces.isEmpty()) {
+                there.getWorld().playSound(home, Sound.ENTITY_WARDEN_ROAR, 4, 0.6f);
+                for (int i = 0; i < spirits.size(); i++) {
+                    double angle = 2 * Math.PI * i / spirits.size();
+                    spirits.get(i).lurk(home.clone().add(Math.cos(angle) * 5, 1.5, Math.sin(angle) * 5), AMBUSH);
+                }
+            }
+            return;
+        }
     }
 
     private void shape(Mannequin shape) {
@@ -207,13 +279,21 @@ public final class ReturnSession {
             caller.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 60, 0, false, false, false));
         }
         Location place = caller.getLocation();
-        double away = across(place, home);
-        if (away <= BODY_REACH && Math.abs(place.getY() - home.getY()) < 3) {
-            rise();
-            return;
+        gather(place);
+        Location goal = goal();
+        double away = across(place, goal);
+        if (across(place, home) <= BODY_REACH && Math.abs(place.getY() - home.getY()) < 3) {
+            if (pieces.isEmpty()) {
+                rise();
+                return;
+            }
+            manager.whisper(caller, "You are not whole yet.");
         }
-        show.level(1 - Math.min(1, away / rite.distance()) * 0.6);
-        thread(place, away);
+        show.level(0.3 + 0.7 * found() / Point.values().length);
+        thread(place, goal, away);
+        for (ItemDisplay piece : pieces.values()) {
+            piece.getWorld().spawnParticle(Particle.SOUL, piece.getLocation(), 2, 0.2, 1.5, 0.2, 0.02);
+        }
         place.getWorld().spawnParticle(Particle.SCULK_SOUL, place.clone().add(0, 0.8, 0), 1, 0.2, 0.4, 0.2, 0.01);
         spirits.removeIf(Spirit::isGone);
         grace = Math.max(0, grace - PERIOD);
@@ -228,18 +308,18 @@ public final class ReturnSession {
         }
         if (ticks % 40 == 0) {
             caller.playSound(caller.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 1, (float) (0.5 + 0.8 * (1 - Math.min(1, away / rite.distance()))));
-            manager.whisper(caller, (int) Math.ceil(away) + " blocks from your body.");
+            manager.whisper(caller, (int) Math.ceil(away) + (pieces.isEmpty() ? " blocks to your body." : " blocks to the next piece of you, " + found() + " of 4 found."));
         }
         countDown(rite.seconds());
     }
 
     /** A line of light at the soul's feet that only it can see. It points the way without showing how far. */
-    private void thread(Location from, double away) {
+    private void thread(Location from, Location goal, double away) {
         if (ticks % 4 != 0) {
             return;
         }
-        Vector way = home.toVector().subtract(from.toVector()).setY(0).normalize();
-        double rise = (home.getY() - from.getY()) / Math.max(1, away);
+        Vector way = goal.toVector().subtract(from.toVector()).setY(0).normalize();
+        double rise = (goal.getY() - from.getY()) / Math.max(1, away);
         for (double at = 1; at < Math.min(away, 9); at += 0.5) {
             caller.spawnParticle(Particle.SOUL_FIRE_FLAME, from.clone().add(way.getX() * at, 0.5 + rise * at, way.getZ() * at), 1, 0.02, 0.02, 0.02, 0);
         }
@@ -256,27 +336,31 @@ public final class ReturnSession {
             return;
         }
         say(left == 1 ? "It had you. One more touch and you are lost." : "It had you. " + left + " more and you are lost.", NamedTextColor.RED);
-        // Straight away from the body, but never further than where it began.
-        Vector out = place.toVector().subtract(home.toVector()).setY(0);
-        double far = Math.min(rite.distance(), out.length() + THROW);
+        // Straight away from where it was going
+        Location goal = goal();
+        Vector out = place.toVector().subtract(goal.toVector()).setY(0);
+        double far = out.length() + THROW;
+        if (out.lengthSquared() < 0.01) {
+            out = new Vector(1, 0, 0);
+        }
         out.normalize().multiply(far);
-        Location thrown = Landing.at(home.getWorld(), home.getX() + out.getX(), home.getZ() + out.getZ());
+        Location thrown = Landing.at(home.getWorld(), goal.getX() + out.getX(), goal.getZ() + out.getZ());
         if (thrown == null) {
-            thrown = Landing.around(home, far);
+            thrown = Landing.around(goal, far);
         }
         if (thrown != null) {
             cast(thrown);
         }
         grace = GRACE;
-        by.move(between(0.4));
+        by.move(between(goal, 0.5));
     }
 
-    /** Somewhere on the way, off to one side. 0 is at the soul and 1 at the body. */
-    private Location between(double share) {
+    /** Somewhere on the way to a place, off to one side. 0 is at the soul and 1 is there. */
+    private Location between(Location goal, double share) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         Location soul = caller.getLocation();
-        double x = soul.getX() + (home.getX() - soul.getX()) * share + random.nextDouble(-9, 9);
-        double z = soul.getZ() + (home.getZ() - soul.getZ()) * share + random.nextDouble(-9, 9);
+        double x = soul.getX() + (goal.getX() - soul.getX()) * share + random.nextDouble(-9, 9);
+        double z = soul.getZ() + (goal.getZ() - soul.getZ()) * share + random.nextDouble(-9, 9);
         Location ground = Landing.at(home.getWorld(), x, z);
         return ground == null ? new Location(home.getWorld(), x, home.getY() + 2, z) : ground.add(0, 1.5, 0);
     }
@@ -350,12 +434,15 @@ public final class ReturnSession {
         caller.hideBossBar(bar);
         spirits.forEach(Spirit::remove);
         spirits.clear();
+        pieces.values().forEach(Entity::remove);
+        pieces.clear();
         if (body != null) {
             body.remove();
         }
         if (phase == Phase.SOUL) {
             caller.removePotionEffect(PotionEffectType.DARKNESS);
             caller.removePotionEffect(PotionEffectType.INVISIBILITY);
+            manager.lighten(caller);
             caller.setFallDistance(0);
         }
     }

@@ -152,6 +152,24 @@ final class FakePlayer {
         }
     }
 
+    /** What the client was told about these two effects since the last clear, in order, such as "+darkness" and "-darkness". */
+    List<String> sight() {
+        channel.runPendingTasks();
+        List<String> told = new ArrayList<>();
+        for (Object message : channel.outboundMessages()) {
+            String change = switch (message) {
+                case net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket on -> "+" + on.getEffect().getRegisteredName();
+                case net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket off -> "-" + off.effect().getRegisteredName();
+                default -> "";
+            };
+            change = change.replace("minecraft:", "");
+            if ((change.endsWith("darkness") || change.endsWith("night_vision")) && (told.isEmpty() || !told.getLast().equals(change))) {
+                told.add(change);
+            }
+        }
+        return told;
+    }
+
     /** Walks there, as far as the server can tell. */
     void walkTo(Location place) {
         handle.setPos(place.getX(), place.getY(), place.getZ());

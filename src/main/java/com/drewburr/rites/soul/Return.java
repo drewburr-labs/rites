@@ -18,8 +18,8 @@ import org.bukkit.inventory.ItemStack;
  *
  * @param bow seconds of bowing until the heart stops
  * @param bowSeconds seconds allowed for that
- * @param distance how far away the soul is cast, in blocks
- * @param seconds how long it has to find its way back
+ * @param distance how far away the pieces of the soul are cast, in blocks
+ * @param seconds how long it has to gather them and find its way back
  */
 public record Return(
         String name,
@@ -36,10 +36,22 @@ public record Return(
     public record Gift(Material item, int amount) {}
 
     /**
-     * @param speed blocks each second. Someone sprinting makes 5.6.
+     * What hunts the soul, in blocks each second. Someone sprinting makes 5.6.
+     *
+     * @param first how many there are before any piece is found. Each piece wakes another.
+     * @param slowest how fast they are at first
+     * @param fastest how fast they are once the soul is whole
      * @param touches how many of theirs it takes to be lost
      */
-    public record Spirits(int count, double speed, int touches) {}
+    public record Spirits(int first, double slowest, double fastest, int touches) {
+        int count(int pieces) {
+            return first + pieces;
+        }
+
+        double speed(int pieces) {
+            return slowest + (fastest - slowest) * pieces / Point.values().length;
+        }
+    }
 
     @Override
     public List<String> describe() {
@@ -51,8 +63,8 @@ public record Return(
                 offering.getKey().label() + " " + offering.getValue().amount() + " " + offering.getValue().item().getKey().getKey()).collect(Collectors.joining(", ")));
         lines.add("Use the book of the rite on the centre");
         lines.add("Sneak at the altar, looking down at its centre, for " + bow + "s (" + bowSeconds + "s)");
-        lines.add("The soul is cast " + distance + " blocks away. Follow the thread back to the body (" + seconds + "s)");
-        lines.add(spirits.count() + " spirits hunt it. Being touched " + spirits.touches() + " times, or being late, is a real death. Others can strike them down");
+        lines.add("The soul breaks into four pieces, " + distance + " blocks away in each direction. Gather them, then touch the body (" + seconds + "s)");
+        lines.add(spirits.first() + " spirits hunt it, and each piece wakes another and makes them faster. Being touched " + spirits.touches() + " times, or being late, is a real death. Others can strike them down");
         return lines;
     }
 
@@ -73,12 +85,11 @@ public record Return(
                         + RiteBook.name(offering.getValue().item())).collect(Collectors.joining("\n"))));
         pages.add(RiteBook.page("Before you begin", "Needed to begin:\n\n" + conditions.stream().map(condition -> "- " + condition.words()).collect(Collectors.joining("\n"))));
         pages.add(RiteBook.page("To begin", "Use the piece on the " + RiteBook.name(altar.centre()) + ", then this book.\n\nBefore that, a bare hand takes anything back."));
-        pages.add(RiteBook.page("The death", "Sneak by the heart and look down at it for " + bow + " seconds.\n\nThen you die. Your body stays, and your soul is cast "
-                + distance + " blocks away."));
-        pages.add(RiteBook.page("The return", "Follow the thread and touch your body within " + seconds + " seconds.\n\nYou can't fight or use anything. Nothing living can"
-                + " hurt you."));
-        pages.add(RiteBook.page("The hungry", spirits.count() + " spirits hunt you. Each touch throws you back, and touch " + spirits.touches()
-                + " is the last.\n\nThe living can strike them down for you."));
+        pages.add(RiteBook.page("The death", "Sneak by the heart and look down at it for " + bow + " seconds.\n\nThen you die. Your body stays, and your soul breaks into four."));
+        pages.add(RiteBook.page("The return", "The pieces lie " + distance + " blocks away, one in each direction. The thread leads to each, and then home.\n\nTouch your body within "
+                + seconds + " seconds. You can't fight or use anything."));
+        pages.add(RiteBook.page("The hungry", spirits.first() + " spirits hunt you. Each piece wakes another, and they grow faster.\n\nA touch throws you back. Number " + spirits.touches()
+                + " is the last.\n\nThe living can strike them down."));
         pages.add(RiteBook.page("If you are lost", "You die, truly, at the altar.\n\nThe offerings are gone. The piece stays where it is."));
         return RiteBook.mark(RiteBook.bind(name, pages), ID);
     }
